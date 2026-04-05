@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0D1B3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RE-CARE">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- Preload Assets (Sesuai idemu untuk mempercepat render) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="https://unpkg.com/@phosphor-icons/web" defer></script>
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<title>RE-CARE — Monitoring Digital RSJ</title>
+
+<!-- PWA Service Worker Registration -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
+if(localStorage.getItem('rc_theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+</script>
+
+<style>
+/* ═══════════ CSS VARIABLES ═══════════ */
+:root {
+  --navy: #0D1B3E; --navy2: #1a2d5a; --navy3: #243d73;
+  --gold: #C9A84C; --gold2: #E8C878; --gold3: #FBF0CC;
+  --teal: #1D8A7C; --teal2: #24B5A3; --teal3: #E5F6F4;
+  --red: #D94040; --red2: #FDEAEA;
+  --orange: #E07820; --orange2: #FEF3E2;
+  --green: #2E8B5C; --green2: #E8F5EE;
+  --purple: #6B46C1; --purple2: #EDE9FE;
+  --bg: #F0F4F9; --card: #FFFFFF;
+  --border: #E2E8F0; --border2: #CBD5E1;
+  --text: #1A2332; --text2: #475569; --text3: #94A3B8;
+  --sidebar-w: 256px; --hdr: 60px;
+  --r: 12px; --r2: 8px;
+  --sh: 0 1px 8px rgba(13,27,62,.07), 0 2px 20px rgba(13,27,62,.05);
+  --sh2: 0 4px 24px rgba(13,27,62,.13);
+}
+
+/* ═══════════ DARK MODE VARIABLES ═══════════ */
+[data-theme="dark"] {
+  --bg: #0B1120; --card: #111827; --border: #1F2937; --border2: #374151;
+  --text: #F9FAFB; --text2: #D1D5DB; --text3: #9CA3AF;
+  --sh: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+  --teal3: #134e4a; --red2: #7f1d1d; --orange2: #7c2d12; --green2: #14532d; --gold3: #713f12; --purple2: #4c1d95;
+}
+[data-theme="dark"] tr:hover td { background: #1F2937; }
+[data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background: #1F2937; color: #F9FAFB; border-color: #374151; }
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+[data-theme="dark"] .b-navy { background: #1e3a8a; color: #bfdbfe; }
+[data-theme="dark"] .ch { border-bottom: 1px solid var(--border); }
+[data-theme="dark"] .tab:not(.active) { color: var(--text3); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; }
+body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; overscroll-behavior: none; transition: background-color 0.3s, color 0.3s; }
+button { cursor: pointer; font-family: inherit; }
+input, select, textarea { font-family: inherit; font-size: 14px; }
+a { text-decoration: none; color: inherit; }
+
+/* ═══════════ LAYOUT & SIDEBAR ═══════════ */
+#appShell { display: flex; min-height: 100vh; }
+.sidebar { width: var(--sidebar-w); background: var(--navy); color: #fff; position: fixed; top: 0; left: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; z-index: 200; transition: transform .28s cubic-bezier(.4,0,.2,1); scrollbar-width: none; }
+.sidebar::-webkit-scrollbar { display: none; }
+.main-content { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; position:relative; }
+.sb-logo { padding: 22px 20px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.08); flex-shrink: 0; }
+.sb-logomark { width: 42px; height: 42px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 15px; color: var(--navy); flex-shrink: 0; }
+.sb-appname { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 18px; color: var(--gold); letter-spacing: 0.5px; }
+.sb-sub { font-size: 10.5px; color: rgba(255,255,255,.45); line-height: 1.3; }
+.sb-nav { padding: 14px 0; flex: 1; }
+.sb-section { padding: 14px 20px 6px; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.35); letter-spacing: .08em; text-transform: uppercase; }
+.sb-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; cursor: pointer; transition: all .15s; font-size: 13.5px; font-weight: 500; color: rgba(255,255,255,.6); border-left: 3px solid transparent; user-select: none; }
+.sb-item:hover { background: rgba(255,255,255,.05); color: #fff; }
+.sb-item.active { background: rgba(201,168,76,.12); color: var(--gold); border-left-color: var(--gold); }
+.sb-item .ico { font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: color 0.15s; }
+.sb-item:hover .ico { color: #fff; }
+.sb-item.active .ico { color: var(--gold); }
+.sb-footer { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,.08); flex-shrink: 0; }
+.sb-user { display: flex; align-items: center; gap: 12px; }
+.sb-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
+.sb-uname { font-size: 13px; font-weight: 600; color: #fff; }
+.sb-urole { font-size: 10.5px; color: rgba(255,255,255,.45); }
+.sb-logout { background: none; border: none; color: rgba(255,255,255,.45); font-size: 20px; transition: color 0.2s; display:flex; align-items:center; justify-content:center; padding:4px; border-radius:6px; }
+.sb-logout:hover { color: #fff; background: rgba(255,255,255,.1); }
+
+/* ═══════════ TOP BAR ═══════════ */
+.topbar { height: var(--hdr); background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 24px; gap: 12px; position: sticky; top: 0; z-index: 100; transition: background-color 0.3s, border-color 0.3s; }
+.topbar-title { font-family: 'Space Grotesk',sans-serif; font-weight: 600; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-badge { background: var(--navy); color: var(--gold); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+.burger { display: none; background: none; border: none; font-size: 24px; color: var(--text2); line-height: 1; padding: 4px; }
+.sync-indicator { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.3s; }
+.sync-indicator.active { opacity: 1; }
+
+/* ═══════════ PAGE WRAPPER ═══════════ */
+.page-wrap { padding: 24px; max-width: 1200px; }
+.page { display: none; animation: fadeIn 0.3s; }
+@keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+.page.active { display: block; }
+.ph { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
+.ph-left .ptitle { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 24px; color: var(--navy); margin-bottom: 4px; letter-spacing: -0.02em; }
+[data-theme="dark"] .ph-left .ptitle { color: var(--gold); }
+.ph-left .psub { font-family: 'Space Grotesk', sans-serif; font-size: 13.5px; font-weight: 500; color: var(--text2); letter-spacing: 0.02em; }
+[data-theme="dark"] .ph-left .psub { color: var(--text3); }
+
+/* ═══════════ CARDS & STATS ═══════════ */
+.card { background: var(--card); border-radius: var(--r); border: 1px solid var(--border); box-shadow: var(--sh); transition: background-color 0.3s, border-color 0.3s; }
+.ch { padding: 18px 20px 0; display: flex; align-items: center; justify-content: space-between; }
+.cb { padding: 16px 20px 20px; }
+.ctitle { font-family: 'Space Grotesk',sans-serif; font-weight: 600; font-size: 14px; color: var(--text); display:flex; align-items:center; gap:8px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 16px; margin-bottom: 24px; }
+.sc { background: var(--card); border-radius: var(--r); border: 1px solid var(--border); padding: 18px; box-shadow: var(--sh); transition: all 0.3s; }
+.sc-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; display:flex; align-items:center; gap:6px; }
+.sc-val { font-family: 'Space Grotesk',sans-serif; font-size: 30px; font-weight: 700; color: var(--text); line-height: 1; }
+.sc.dark { background: var(--navy); border-color: var(--navy); }
+.sc.dark .sc-label { color: rgba(255,255,255,.5); }
+.sc.dark .sc-val { color: var(--gold); }
+.sc.teal { background: var(--teal3); border-color: var(--teal2); }
+.sc.teal .sc-val { color: var(--teal); }
+
+/* ═══════════ DX STAT CARDS ═══════════ */
+.dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.dx-card { background: var(--card); border-radius: var(--r); border: 1px solid var(--border); padding: 16px; box-shadow: var(--sh); position: relative; overflow: hidden; }
+.dx-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+.dx-card[data-dx="Halusinasi"]::before { background: var(--navy); }
+.dx-card[data-dx="RPK"]::before { background: var(--red); }
+.dx-card[data-dx="HDRK"]::before { background: var(--orange); }
+.dx-card[data-dx="Isolasi Sosial"]::before { background: var(--teal); }
+.dx-card[data-dx="DPD"]::before { background: var(--gold); }
+.dx-name { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--text2); }
+.dx-pct { font-family: 'Space Grotesk',sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+.dx-bar { height: 6px; background: var(--bg); border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+.dx-fill { height: 100%; border-radius: 10px; transition: width .6s; }
+.dx-meta { display: flex; gap: 12px; font-size: 11.5px; color: var(--text3); }
+.dx-pre-post { display: flex; gap: 6px; align-items: center; font-size: 11px; margin-top: 6px; }
+.dpp-box { text-align: center; padding: 4px 10px; border-radius: 6px; }
+.dpp-val { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 14px; }
+.dpp-lbl { font-size: 9px; text-transform: uppercase; font-weight: 700; opacity: .7; }
+
+/* ═══════════ BUTTONS ═══════════ */
+.btn { display: inline-flex; align-items: center; justify-content:center; gap: 6px; padding: 9px 16px; border-radius: var(--r2); font-size: 13.5px; font-weight: 600; border: none; transition: all .15s; white-space: nowrap; }
+.btn i { font-size: 16px; }
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-gold { background: var(--gold); color: var(--navy); }
+.btn-teal { background: var(--teal); color: #fff; }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+.btn-danger { background: var(--red); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ═══════════ BADGES & TABLES ═══════════ */
+.badge { display: inline-flex; align-items: center; gap:4px; padding: 3px 8px; border-radius: 20px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.b-green { background: var(--green2); color: var(--green); }
+.b-red { background: var(--red2); color: var(--red); }
+.b-orange { background: var(--orange2); color: var(--orange); }
+.b-navy { background: #EEF0F8; color: var(--navy); }
+.b-teal { background: var(--teal3); color: var(--teal); }
+.b-gold { background: var(--gold3); color: #7A5A1A; }
+.b-purple { background: var(--purple2); color: var(--purple); }
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 600px; }
+th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--bg); }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+
+/* ═══════════ FORMS & MODALS ═══════════ */
+.fg { margin-bottom: 16px; }
+.fl { display: block; font-size: 11.5px; font-weight: 700; color: var(--text3); margin-bottom: 6px; text-transform: uppercase; }
+.fi { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r2); font-size: 13.5px; color: var(--text); background: var(--card); outline: none; }
+.fi:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(13,27,62,.07); }
+.fg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.overlay { display: none; position: fixed; inset: 0; background: rgba(13,27,62,.52); z-index: 300; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
+.overlay.open { display: flex; animation: fadeIn 0.2s; }
+.modal { background: var(--card); border-radius: 20px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; box-shadow: var(--sh2); display:flex; flex-direction:column;}
+.modal-wide { max-width: 920px; }
+.mh { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--card); z-index: 10; }
+.mt { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 18px; }
+.mx { background: none; border: none; font-size: 24px; color: var(--text3); cursor:pointer; }
+.mb { padding: 20px 24px; }
+.mf { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; background: var(--card); z-index:10; }
+
+/* ═══════════ TABS & CHECKLISTS ═══════════ */
+.tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 20px; gap: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { padding: 12px 18px; font-size: 13px; font-weight: 600; color: var(--text3); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; display:flex; align-items:center; gap:6px; }
+.tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+[data-theme="dark"] .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+.sbar { background: var(--bg); border-radius: 20px; height: 8px; overflow: hidden; }
+.sfill { height: 100%; border-radius: 20px; transition: width .5s; }
+.cl-group { margin-bottom: 16px; }
+.cl-header { font-size: 11.5px; font-weight: 700; color: var(--text2); text-transform: uppercase; padding: 8px 0 6px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.cl-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: background .1s; }
+.cl-item:hover { background: var(--bg); }
+.cl-item input[type=checkbox] { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; accent-color: var(--navy); cursor: pointer; }
+.cl-item label { font-size: 13.5px; cursor: pointer; line-height: 1.5; flex: 1; }
+.cl-hari { font-size: 11.5px; color: var(--text3); margin-left: auto; white-space: nowrap; }
+
+/* ═══════════ PATIENT HERO ═══════════ */
+.pat-hero { background: linear-gradient(135deg, var(--navy) 0%, #1B3A7A 100%); border-radius: 16px; padding: 20px 24px; color: #fff; margin-bottom: 20px; }
+.pat-name { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 20px; }
+.pat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chip { display:flex; align-items:center; gap:5px; padding: 4px 10px; background: rgba(255,255,255,.12); border-radius: 20px; font-size: 11.5px; font-weight: 500; }
+.pat-dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 14px; margin-bottom: 24px; }
+.pat-dx-card { border-radius: 12px; padding: 14px 16px; position: relative; }
+
+/* ═══════════ UTILS ═══════════ */
+.sparkline { overflow: visible; margin-top: 8px; }
+.room-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.room-rank { width: 28px; height: 28px; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--text3); flex-shrink: 0; }
+.room-rank.r1 { background: var(--gold); color: var(--navy); }
+.room-rank.r2 { background: #C0C0C0; color: #333; }
+.room-rank.r3 { background: #CD7F32; color: #fff; }
+.empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+.empty-ico { font-size: 48px; margin-bottom: 12px; color: var(--border2); display:flex; justify-content:center; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(70px); background: var(--navy); color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 13.5px; font-weight: 600; z-index: 999; box-shadow: var(--sh2); transition: transform .3s, opacity .3s; opacity: 0; display:flex; align-items:center; gap:8px; pointer-events:none; }
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.loading-overlay { position: fixed; inset: 0; background: rgba(13,27,62,.6); z-index: 500; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+.loading-card { background: var(--card); border-radius: var(--r); padding: 28px 40px; text-align: center; box-shadow: var(--sh2); }
+.spinner { display: inline-block; width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══════════ LOGIN SCREEN ═══════════ */
+#loginScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--navy); padding: 20px; }
+.login-card { background: var(--card); border-radius: 24px; padding: 40px 32px; width: 100%; max-width: 400px; box-shadow: var(--sh2); }
+.login-logomark {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--navy), var(--navy2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+  box-shadow: 0 8px 24px rgba(13,27,62,.25);
+}
+.login-logomark img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.login-logomark span { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 24px; color: var(--gold); }
+.login-appname { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: 24px; color: var(--navy); }
+[data-theme="dark"] .login-appname { color: var(--gold); }
+.login-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+.login-btn { width: 100%; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 700; background: var(--navy); color: #fff; border: none; cursor: pointer; margin-top: 8px; display:flex; justify-content:center; align-items:center; gap:8px;}
+
+/* ═══════════ RESPONSIVE ═══════════ */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { margin-left: 0; }
+  .burger { display: flex; align-items: center; }
+  .page-wrap { padding: 16px; }
+  .fg2, .fg3 { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(2,1fr); }
+  .dx-grid { grid-template-columns: 1fr; }
+  #dashGrid { grid-template-columns: 1fr !important; }
+}
+.mob-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.42); z-index: 199; }
+.mob-overlay.open { display: block; }
+.search-wrap { position: relative; flex: 1; min-width: 200px; }
+.search-wrap .fi { padding-left: 36px; }
+.search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 16px; display:flex; align-items:center;}
+.dx-check-label { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; padding:6px 12px; border:1px solid var(--border); border-radius:8px; user-select:none; }
+.dx-check-label:has(input:checked) { background:var(--navy); color:#fff; border-color:var(--navy); }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logomark">
+        <img src="/logo.png" alt="RE-CARE Logo"onerror="this.style.display='none'; this.parentNode.innerHTML='<span>RC</span>';">
+      </div>
+      <div class="login-appname">RE-CARE</div>
+      <div class="login-a=sub">Refreshing Clinical Action for Registered Nurse & Specialist Nurse</div>
+      <div style="font-size: 13px; color: var(--text3); margin-top: 4px;">RSJ dr. H. Marzoeki Mahdi Bogor</div>
+    </div>
+    <div class="fg">
+      <label class="fl">Username</label>
+      <input class="fi" type="text" id="lgUser" placeholder="Username "autocomplete="username" autocapitalize="none"></div>
+    <div class="fg">
+     <label class="fl">Password</label>
+     <input class="fi" type="password" id="lgPass" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" id="lgBtn" onclick="doLogin()">Masuk <i class="ph-bold ph-arrow-right"></i></button>
+    <div id="lgErr" style="color: var(--red); font-size: 12.5px; text-align: center; margin-top: 12px; min-height: 18px; font-weight:500;"></div>
+    <div style="margin-top:20px;font-size:11.5px;color:var(--text3);text-align:center;line-height:1.6">
+      Mahasiswa Residensi Spesialis Keperawatan Jiwa Angkatan XIX  
+      FIK Universitas Indonesia . 2026 
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell" style="display:none">
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logomark">RC</div>
+      <div><div class="sb-appname">RE-CARE</div><div class="sb-sub">PKJN RSJ MM Bogor</div></div>
+    </div>
+    <div class="sb-nav" id="sbNav"></div>
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sbAvatar">?</div>
+        <div style="min-width:0; flex:1;"><div class="sb-uname" id="sbUname" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</div><div class="sb-urole" id="sbUrole" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</div></div>
+        <div style="display: flex; gap: 4px;"><button class="sb-logout" onclick="toggleTheme()" title="Mode Gelap / Terang"><i class="ph-bold ph-moon-stars"></i></button><button class="sb-logout" onclick="logout()" title="Keluar"><i class="ph-bold ph-power"></i></button></div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="mob-overlay" id="mobOverlay" onclick="closeSb()"></div>
+
+  <!-- Main -->
+  <div class="main-content">
+    <div class="topbar">
+      <button class="burger" onclick="toggleSb()"><i class="ph-bold ph-list"></i></button>
+      <div class="topbar-title" id="pageTitle">Dashboard</div>
+      <div class="sync-indicator" id="syncIndicator"><i class="ph-bold ph-arrows-clockwise spinner" style="width:14px;height:14px;border:none;animation-duration:1s;"></i> Memperbarui data...</div>
+      <span class="topbar-badge" id="topRole" style="margin-left:auto;">—</span>
+    </div>
+    <div class="page-wrap">
+
+      <!-- ══ DASHBOARD ══ -->
+      <div class="page active" id="pg-dashboard">
+        <div class="ph">
+          <div class="ph-left"><div class="ptitle">Dashboard RE-CARE</div><div class="psub">Monitoring digital tanda & gejala pasien jiwa</div></div>
+          <button class="btn btn-gold" onclick="openModal('mo-addPat')"><i class="ph-bold ph-plus"></i> Tambah Pasien</button>
+        </div>
+        <div class="stat-grid">
+          <div class="sc dark"><div class="sc-label"><i class="ph-bold ph-users"></i> Pasien Aktif</div><div class="sc-val" id="d-aktif">—</div></div>
+          <div class="sc"><div class="sc-label"><i class="ph-bold ph-check-circle"></i> Selesai Dirawat</div><div class="sc-val" id="d-selesai">—</div></div>
+          <div class="sc teal"><div class="sc-label"><i class="ph-bold ph-clock-counter-clockwise"></i> Total Episode</div><div class="sc-val" id="d-total">—</div></div>
+          <div class="sc"><div class="sc-label"><i class="ph-bold ph-trend-down"></i> Avg. Keberhasilan</div><div class="sc-val" id="d-pct">—</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px">
+          <div class="ch"><div class="ctitle"><i class="ph-duotone ph-chart-polar"></i> Statistik Per Diagnosa</div><span style="font-size:12px;color:var(--text3);font-weight:600;">Pre → Post rata-rata</span></div>
+          <div class="cb"><div class="dx-grid" id="d-dxGrid"></div></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start" id="dashGrid">
+          <div class="card">
+            <div class="ch"><div class="ctitle"><i class="ph-duotone ph-users-three"></i> Pasien Aktif Terbaru</div><button class="btn btn-ghost btn-sm" onclick="nav('pasien')">Lihat Semua <i class="ph-bold ph-arrow-right"></i></button></div>
+            <div class="cb" style="padding-top:10px">
+              <div class="tw"><table><thead><tr><th>Nama</th><th>Ruangan</th><th>Diagnosa</th><th>Pre</th><th>Post</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="d-table"></tbody></table></div>
+            </div>
+          </div>
+          
+          <div style="display:flex; flex-direction:column; gap:24px;">
+            <div class="card">
+              <div class="ch"><div class="ctitle"><i class="ph-duotone ph-trophy text-gold"></i> Top Ruangan</div></div>
+              <div class="cb" id="d-rooms"></div>
+            </div>
+            <div class="card">
+              <div class="ch"><div class="ctitle"><i class="ph-duotone ph-note-pencil"></i> Catatan Pribadi</div></div>
+              <div class="cb" style="padding-top:12px">
+                <textarea class="fi" id="personal-notes" rows="5" placeholder="Tulis pengingat shift, atau to-do list di sini..." oninput="savePersonalNotes()"></textarea>
+                <div style="font-size:11px; color:var(--text3); margin-top:8px; text-align:right;"><i class="ph-bold ph-device-mobile"></i> Tersimpan lokal di perangkat ini</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ PASIEN AKTIF ══ -->
+      <div class="page" id="pg-pasien">
+        <div class="ph">
+          <div class="ph-left"><div class="ptitle">Data Pasien Aktif</div><div class="psub">Daftar pasien yang sedang dalam masa perawatan aktif</div></div>
+          <button class="btn btn-gold" onclick="openModal('mo-addPat')"><i class="ph-bold ph-plus"></i> Tambah Pasien</button>
+        </div>
+        <div class="card">
+          <div class="cb">
+            <div class="filter-row">
+              <div class="search-wrap"><span class="search-ico"><i class="ph-bold ph-magnifying-glass"></i></span><input class="fi" type="search" placeholder="Cari nama / No.RM..." id="s-pasien" oninput="filterPasien()"></div>
+              <select class="fi" id="s-ruangan" onchange="filterPasien()"><option value="">Semua Ruangan</option></select>
+              <select class="fi" id="s-dx" onchange="filterPasien()"><option value="">Semua Diagnosa</option><option>Halusinasi</option><option>RPK</option><option>HDRK</option><option>Isolasi Sosial</option><option>DPD</option></select>
+            </div>
+            <div class="tw"><table><thead><tr><th>No.RM</th><th>Nama</th><th>Ruangan</th><th>Diagnosa</th><th>Masuk</th><th>Pre</th><th>Post</th><th>Δ</th><th>Aksi</th></tr></thead><tbody id="t-pasien"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ DATABASE ══ -->
+      <div class="page" id="pg-database">
+        <div class="ph"><div class="ph-left"><div class="ptitle">Database Pasien</div><div class="psub">Seluruh riwayat historis pasien dan episode yang terekam sistem</div></div></div>
+        <div class="card">
+          <div class="cb">
+            <div class="filter-row">
+              <div class="search-wrap"><span class="search-ico"><i class="ph-bold ph-magnifying-glass"></i></span><input class="fi" type="search" placeholder="Cari data lama..." id="s-db" oninput="filterDB()"></div>
+              <select class="fi" id="s-dbStatus" onchange="filterDB()"><option value="">Semua Status</option><option>aktif</option><option>Acc</option><option>APK</option><option>Rujuk</option><option>MD</option><option>Transfer</option></select>
+            </div>
+            <div class="tw"><table><thead><tr><th>No.RM</th><th>Nama</th><th>Ruangan</th><th>Diagnosa</th><th>Masuk</th><th>Keluar</th><th>Status</th><th>Pre</th><th>Post</th><th>Δ%</th></tr></thead><tbody id="t-db"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ASSESSMENT ══ -->
+      <div class="page" id="pg-asm">
+        <div class="ph"><div class="ph-left"><div class="ptitle">Input Tanda & Gejala</div><div class="psub">Penilaian lembar observasi pre-test & post-test per sesi</div></div></div>
+        <div class="card">
+          <div class="cb">
+            <div class="fg2" style="margin-bottom:16px">
+              <div class="fg" style="margin:0"><label class="fl">Pilih Pasien</label><select class="fi" id="asm-pat" onchange="loadAsmForm()"><option value="">-- Pilih Pasien Aktif --</option></select></div>
+              <div class="fg" style="margin:0"><label class="fl">Jenis Evaluasi</label><select class="fi" id="asm-tipe"><option value="pre">Pre-Test (Masuk/Awal)</option><option value="post">Post-Test (Per Sesi)</option></select></div>
+            </div>
+            <div class="fg2" style="margin-bottom:20px">
+              <div class="fg" style="margin:0"><label class="fl">Hari Ke-</label><input class="fi" type="number" id="asm-hari" value="1" min="1" max="60"></div>
+              <div class="fg" style="margin:0"><label class="fl">Tanggal</label><input class="fi" type="date" id="asm-tgl"></div>
+            </div>
+            <div id="asm-form"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TINDAKAN ══ -->
+      <div class="page" id="pg-tindakan">
+        <div class="ph"><div class="ph-left"><div class="ptitle">Tindakan Keperawatan</div><div class="psub">Pencatatan harian intervensi TKN (Ners) & TKJS (Spesialis)</div></div></div>
+        <div class="card">
+          <div class="cb">
+            <div class="fg2" style="margin-bottom:20px">
+              <div class="fg" style="margin:0"><label class="fl">Pilih Pasien</label><select class="fi" id="tk-pat" onchange="loadTkForm()"><option value="">-- Pilih Pasien Aktif --</option></select></div>
+              <div class="fg" style="margin:0"><label class="fl">Hari Ke-</label>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <input class="fi" type="number" id="tk-hari" value="1" min="1" max="60" oninput="loadTkForm()" style="width:90px">
+                  <span style="font-size:13px;color:var(--text3); font-weight:600;">Tanggal: <input class="fi" type="date" id="tk-tgl" style="display:inline;width:auto;padding:8px 12px; margin-left:4px;"></span>
+                </div>
+              </div>
+            </div>
+            <div id="tk-form"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SKOR RUANGAN ══ -->
+      <div class="page" id="pg-ruangan">
+        <div class="ph"><div class="ph-left"><div class="ptitle">Skor Ruangan</div><div class="psub">Perbandingan metrik keberhasilan penurunan gejala per ruangan</div></div></div>
+        <div class="alert alert-info"><i class="ph-fill ph-info"></i> Skor dihitung dari rata-rata persentase perbaikan (Pre → Post) dari episode yang sudah dinyatakan tuntas.</div>
+        <div id="room-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px"></div>
+      </div>
+
+      <!-- ══ LAPORAN ══ -->
+      <div class="page" id="pg-laporan">
+        <div class="ph">
+          <div class="ph-left"><div class="ptitle">Laporan & Analitik</div><div class="psub">Rekapitulasi manajerial dan distribusi statistik tingkat rumah sakit</div></div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-ghost" onclick="doExport()"><i class="ph-bold ph-file-csv"></i> Export CSV</button>
+            <button class="btn btn-primary" onclick="generateLaporanPDF()"><i class="ph-bold ph-file-pdf"></i> Download Laporan PDF</button>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="sc"><div class="sc-label"><i class="ph-bold ph-clock-counter-clockwise"></i> Total Episode</div><div class="sc-val" id="rep-total">—</div></div>
+          <div class="sc"><div class="sc-label"><i class="ph-bold ph-check-circle"></i> Episode Selesai</div><div class="sc-val" id="rep-selesai">—</div></div>
+          <div class="sc dark"><div class="sc-label"><i class="ph-bold ph-trend-down text-gold"></i> Avg. Perbaikan</div><div class="sc-val" id="rep-avg">—</div></div>
+          <div class="sc"><div class="sc-label"><i class="ph-bold ph-chart-pie-slice"></i> Dx Terbanyak</div><div class="sc-val" id="rep-dx" style="font-size:16px">—</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="card"><div class="ch"><div class="ctitle"><i class="ph-duotone ph-chart-bar"></i> Distribusi Diagnosa</div></div><div class="cb" id="rep-dxDist"></div></div>
+          <div class="card"><div class="ch"><div class="ctitle"><i class="ph-duotone ph-chart-line-up"></i> Distribusi Status Keluar</div></div><div class="cb" id="rep-statusDist"></div></div>
+        </div>
+      </div>
+
+      <!-- ══ LOGBOOK PERAWAT ══ -->
+      <div class="page" id="pg-logbook">
+        <div class="ph">
+          <div class="ph-left">
+            <div class="ptitle">Logbook Harian Perawat</div>
+            <div class="psub">Rekap otomatis aktivitas, penilaian observasi, dan tindakan keperawatan Anda hari ini</div>
+          </div>
+          <button class="btn btn-danger" onclick="generateLogbookPDF()" title="Download PDF Logbook"><i class="ph-bold ph-file-pdf"></i> PDF</button>
+        </div>
+        <div class="card">
+          <div class="cb">
+            <div class="filter-row">
+              <div class="fg" style="margin:0"><label class="fl">Pilih Tanggal Shift</label><input class="fi" type="date" id="lb-date" onchange="loadLogbook()" style="max-width:220px"></div>
+            </div>
+            <div class="tw">
+              <table>
+                <thead><tr><th style="width:80px">Waktu</th><th>Aktivitas</th><th>Pasien (No.RM)</th><th>Ruangan</th><th>Diagnosa</th><th>Detail Kegiatan</th></tr></thead>
+                <tbody id="t-logbook"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ FEEDBACK ══ -->
+      <div class="page" id="pg-feedback">
+        <div class="ph">
+          <div class="ph-left"><div class="ptitle">Feedback & Analisa</div><div class="psub">Platform komunikasi klinis Super Admin ↔ Admin Ruangan</div></div>
+          <button class="btn btn-gold" id="btn-newFb" style="display:none" onclick="openModal('mo-fb')"><i class="ph-bold ph-paper-plane-tilt"></i> Kirim Feedback Baru</button>
+        </div>
+        <div id="fb-list"></div>
+      </div>
+
+      <!-- ══ MANAJEMEN PENGGUNA ══ -->
+      <div class="page" id="pg-users">
+        <div class="ph">
+          <div class="ph-left"><div class="ptitle">Manajemen Pengguna</div><div class="psub">Pengaturan akun, hierarki ruangan, dan hak akses pengguna sistem</div></div>
+          <button class="btn btn-gold" onclick="openModal('mo-user')"><i class="ph-bold ph-user-plus"></i> Tambah User</button>
+        </div>
+        <div class="card">
+          <div class="cb">
+            <div class="tw"><table><thead><tr><th>Username</th><th>Nama Lengkap</th><th>Role Akses</th><th>Ruangan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="t-users"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODALS ══════════ -->
+<div class="overlay" id="mo-addPat"><div class="modal"><div class="mh"><div class="mt" id="mo-addPat-title">Tambah Pasien Baru</div><button class="mx" onclick="closeModal('mo-addPat')"><i class="ph-bold ph-x"></i></button></div><div class="mb"><input type="hidden" id="ep-id"><div class="fg2"><div class="fg"><label class="fl">No. Rekam Medis *</label><input class="fi" id="ep-noRM" placeholder="cth: 123456"></div><div class="fg"><label class="fl">Nama Lengkap *</label><input class="fi" id="ep-nama"></div></div><div class="fg2"><div class="fg"><label class="fl">Jenis Kelamin</label><select class="fi" id="ep-jk"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div><div class="fg"><label class="fl">Tanggal Lahir</label><input class="fi" type="date" id="ep-tglLahir"></div></div><div class="fg2"><div class="fg"><label class="fl">Ruangan *</label><select class="fi" id="ep-ruangan"></select></div><div class="fg"><label class="fl">Tanggal Masuk *</label><input class="fi" type="date" id="ep-tglMasuk"></div></div><div class="fg"><label class="fl">Diagnosa Keperawatan *</label><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px" id="ep-dx"><label class="dx-check-label"><input type="checkbox" class="ep-dxc" value="Halusinasi"> Halusinasi</label><label class="dx-check-label"><input type="checkbox" class="ep-dxc" value="RPK"> RPK</label><label class="dx-check-label"><input type="checkbox" class="ep-dxc" value="HDRK"> HDRK</label><label class="dx-check-label"><input type="checkbox" class="ep-dxc" value="Isolasi Sosial"> Isolasi Sosial</label><label class="dx-check-label"><input type="checkbox" class="ep-dxc" value="DPD"> DPD</label></div></div><div class="fg"><label class="fl">Catatan Spesifik</label><textarea class="fi" id="ep-catatan" rows="3"></textarea></div></div><div class="mf"><button class="btn btn-ghost" onclick="closeModal('mo-addPat')">Batal</button><button class="btn btn-gold" onclick="submitPasien()"><i class="ph-bold ph-floppy-disk"></i> Simpan Data</button></div></div></div>
+
+<div class="overlay" id="mo-detail"><div class="modal modal-wide"><div class="mh"><div class="mt">Detail Pasien RE-CARE</div><button class="mx" onclick="closeModal('mo-detail')"><i class="ph-bold ph-x"></i></button></div><div class="mb" id="mo-detail-body"></div><div id="pdf-btn-area" style="display:none;padding:16px 24px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:700;color:var(--text2);align-self:center"><i class="ph-bold ph-printer"></i> Cetak Laporan Pasien:</span><button class="btn btn-primary btn-sm" onclick="downloadPdf('ringkasan')"><i class="ph-bold ph-file-pdf"></i> Ringkasan Lengkap</button><button class="btn btn-teal btn-sm" onclick="downloadPdf('assessment')"><i class="ph-bold ph-file-text"></i> Tanda &amp; Gejala</button><button class="btn btn-ghost btn-sm" onclick="downloadPdf('tindakan')"><i class="ph-bold ph-list-checks"></i> Tindakan Kep.</button></div></div></div>
+
+<div class="overlay" id="mo-keluar"><div class="modal"><div class="mh"><div class="mt">Keluarkan / Transfer Pasien</div><button class="mx" onclick="closeModal('mo-keluar')"><i class="ph-bold ph-x"></i></button></div><div class="mb"><input type="hidden" id="kl-id"><div class="fg"><label class="fl">Status Kepulangan *</label><select class="fi" id="kl-status" onchange="toggleTransfer()"><option value="Acc">Acc — Pulang atas izin dokter</option><option value="APK">APK — Atas permintaan keluarga</option><option value="Rujuk">Rujuk ke RS lain</option><option value="MD">MD — Meninggal dunia</option><option value="Transfer">Transfer Ruangan (dalam RSJMM)</option></select></div><div id="kl-transfer-grp" style="display:none"><div class="fg"><label class="fl">Ruangan Tujuan *</label><select class="fi" id="kl-rujanTuj"></select></div><div class="alert alert-warn"><i class="ph-fill ph-warning"></i> Pasien akan terdaftar sebagai episode baru di ruangan tujuan. Episode lama tetap dihitung di ruangan asal.</div></div><div class="fg2"><div class="fg"><label class="fl">Tanggal Keluar</label><input class="fi" type="date" id="kl-tgl"></div><div class="fg"><label class="fl">Catatan Tambahan</label><input class="fi" id="kl-catatan" placeholder="Opsional"></div></div></div><div class="mf"><button class="btn btn-ghost" onclick="closeModal('mo-keluar')">Batal</button><button class="btn btn-danger" onclick="submitKeluar()"><i class="ph-bold ph-sign-out"></i> Konfirmasi Keluar</button></div></div></div>
+
+<div class="overlay" id="mo-fb"><div class="modal"><div class="mh"><div class="mt">Kirim Feedback / Analisa</div><button class="mx" onclick="closeModal('mo-fb')"><i class="ph-bold ph-x"></i></button></div><div class="mb"><div class="fg"><label class="fl">Tujuan (Admin Ruangan)</label><select class="fi" id="fb-target"></select></div><div class="fg"><label class="fl">Pasien Terkait (Opsional)</label><select class="fi" id="fb-pat"><option value="">— Tidak spesifik —</option></select></div><div class="fg"><label class="fl">Pesan / Analisa Klinis</label><textarea class="fi" id="fb-msg" rows="5" placeholder="Tuliskan feedback atau analisa klinis..."></textarea></div></div><div class="mf"><button class="btn btn-ghost" onclick="closeModal('mo-fb')">Batal</button><button class="btn btn-gold" onclick="submitFeedback()"><i class="ph-bold ph-paper-plane-right"></i> Kirim</button></div></div></div>
+
+<div class="overlay" id="mo-user"><div class="modal"><div class="mh"><div class="mt">Tambah/Edit Pengguna</div><button class="mx" onclick="closeModal('mo-user')"><i class="ph-bold ph-x"></i></button></div><div class="mb"><input type="hidden" id="u-id"><div class="fg2"><div class="fg"><label class="fl">Username *</label><input class="fi" id="u-username"></div><div class="fg"><label class="fl">Password *</label><input class="fi" type="password" id="u-password" placeholder="Kosongkan jika tidak diubah"></div></div><div class="fg2"><div class="fg"><label class="fl">Nama Lengkap</label><input class="fi" id="u-nama"></div><div class="fg"><label class="fl">Role Akses</label><select class="fi" id="u-role"><option value="super_admin">Super Admin (Mahasiswa Residen)</option><option value="admin">Admin (Karu / Katim)</option><option value="user">User (PP / Perawat Pelaksana)</option></select></div></div><div class="fg"><label class="fl">Alokasi Ruangan</label><select class="fi" id="u-ruangan"><option value="">— Semua Ruangan —</option></select></div></div><div class="mf"><button class="btn btn-ghost" onclick="closeModal('mo-user')">Batal</button><button class="btn btn-gold" onclick="submitUser()"><i class="ph-bold ph-floppy-disk"></i> Simpan Data</button></div></div></div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loader" style="display:none"><div class="loading-card"><div class="spinner" style="border-color:rgba(13,27,62,.2);border-top-color:var(--navy);width:36px;height:36px;border-width:4px"></div><p id="loader-msg">Memuat sistem...</p></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIGURATION
+// ═══════════════════════════════════════════════════════════
+// API sekarang ditangani oleh supabase-api.js (sudah di-inline di atas)
+
+let S = { user: null, token: null, patients: [], assessments: {}, tindakan: {}, dxStats: {}, roomScores: [], currentPage: 'dashboard' };
+const RUANGAN = ['Antasena','Abimanyu','Antareja','Arimbi','Basudewa','Bisma','Bratasena','Dewi Amba','Drupadi (UPIP Wanita)','Gatotkaca','Parikesit','IO (Dewi Sri)','Inst. NAPZA (Rama)','Laksmana (UPIP Pria)','Subadra','Srikandi','Shinta','Sadewa','Saraswati','Utari','Yudistira'];
+const DX_COLORS = { 'Halusinasi':'var(--navy)', 'RPK':'var(--red)', 'HDRK':'var(--orange)', 'Isolasi Sosial':'var(--teal)', 'DPD':'var(--gold)' };
+const STATUS_BADGE = { aktif:'b-green', Acc:'b-teal', APK:'b-orange', Rujuk:'b-navy', MD:'b-red', Transfer:'b-gold' };
+
+const TANDA_GEJALA = {
+  "Halusinasi": { max:49, groups:[ {label:"Kognitif — Subjektif",items:["Mendengar suara–suara","Melihat bayangan atau sinar","Menghidu bau-bauan","Merasakan rasa pahit/asem di lidah","Merasakan sensasi tidak nyaman di kulit","Tidak dapat memfokuskan pikiran","Mudah lupa","Tidak mampu mengambil keputusan","Tidak mampu memecahkan masalah"]}, {label:"Kognitif — Objektif",items:["Tidak dapat berpikir logis","Disorientasi","Inkoheren","Sirkumstansial","Flight of idea","Blocking pikiran","Daya tilik diri jelek"]}, {label:"Afektif",items:["Senang","Sedih","Merasa terganggu","Marah-marah","Ketakutan","Khawatir","Curiga","Merasa terbelenggu","Afek datar/tumpul"]}, {label:"Fisiologis",items:["Pusing","Sulit tidur","Tekanan darah meningkat","Nadi meningkat","Frekuensi napas meningkat","Muka tegang","Keringat dingin","Kelelahan"]}, {label:"Perilaku",items:["Bicara sendiri","Tertawa sendiri","Menyeringai","Komat-kamit","Diam menikmati halusinasi","Perilaku menyerang","Kurang merawat diri","Memalingkan muka ke suara","Penampilan tidak sesuai","Mengikuti isi halusinasi"]}, {label:"Sosial",items:["Tidak tertarik kegiatan harian","Tidak mampu komunikasi spontan","Tidak mempertahankan pembicaraan","Tidak mempertahankan kontak mata","Acuh terhadap lingkungan","Menarik diri"]} ]},
+  "RPK": { max:51, groups:[ {label:"Kognitif — Subjektif",items:["Merasa diri berkuasa","Mengatakan benci/kesal","Menyalahkan orang lain","Ingin keinginan dipenuhi","Merasa gagal","Keinginan tidak realistik","Waham/curiga","Ingin menyakiti diri/orang lain","Ingin menghancurkan barang"]}, {label:"Kognitif — Objektif",items:["Mudah tersinggung","Bingung","Disorientasi"]}, {label:"Afektif",items:["Cemas berat","Jengkel/marah","Tidak percaya diri","Euphoria berlebihan","Afek datar","Afek tumpul","Afek labil"]}, {label:"Fisiologis",items:["Pusing","Berdebar-debar","Mual","TD meningkat","Nadi meningkat","Napas meningkat","Wajah tegang/merah","Mata merah tajam","Rahang mengatup","Tangan mengepal","Postur kaku","Saliva meningkat","BAB meningkat","Konstipasi"]}, {label:"Perilaku",items:["Ekspresi marah","Berdebat","Membentak","Mengejek/mengkritik","Sikap bermusuhan","Gelisah","Mengumpat","Kata ancaman","Tidak bisa diarahkan","Merampas barang","Menyerang orang lain","Melukai diri/orang lain","Merusak lingkungan"]}, {label:"Sosial",items:["Mendominasi pembicaraan","Suara tinggi/keras","Menolak didekati","Mengasingkan diri"]} ]},
+  "HDRK": { max:34, groups:[ {label:"Kognitif",items:["Menilai diri tidak berguna","Tidak punya kemampuan positif","Tidak mampu melakukan apapun","Kurang konsentrasi","Membanggakan diri berlebihan","Menilai diri negatif"]}, {label:"Afektif",items:["Merasa malu","Merasa sedih","Murung","Tidak berguna","Rasa kesal","Marah","Merasa gagal","Tidak berarti"]}, {label:"Fisiologis",items:["Nafsu makan berkurang/meningkat","Sulit tidur","Lemas","Nyeri kepala","Mual","Postur membungkuk"]}, {label:"Perilaku",items:["Menghindari orang lain","Menunduk","Bergerak lamban","Bicara pelan","Kontak mata berkurang","Aktivitas menurun","Merusak diri","Tidak asertif","Pasif","Mengkritik orang lain","Penampilan kurang"]}, {label:"Sosial",items:["Lebih senang menyendiri","Membatasi interaksi","Lebih banyak diam"]} ]},
+  "Isolasi Sosial": { max:43, groups:[ {label:"Kognitif — Subjektif",items:["Merasa kesepian","Tak ada manfaat bergaul","Takut ditolak","Tak mampu ikuti norma sosial","Tak mampu berhubungan sosial","Merasa tidak komunikatif","Tidak aman dekat orang lain","Orang lain tak pernah membantu","Orang lain tak memaafkan","Sulit bekerjasama"]}, {label:"Afektif",items:["Afek datar","Afek tumpul","Marah/sedih dikritik","Marah/sedih ditolak"]}, {label:"Fisiologis",items:["Wajah murung","Merasa lelah/letih","Kurang bergairah","Sulit tidur"]}, {label:"Perilaku",items:["Tidak berminat interaksi","Tidak ada kontak mata","Berdiam diri","Menyendiri","Tidak responsif","Afek datar (perilaku)","Tampak sedih/murung","Mengabaikan kebersihan diri"]}, {label:"Sosial",items:["Menarik diri dari kelompok","Tidak ikuti kegiatan sosial","Komunikasi monosilabik","Keluarga laporkan menarik diri","Tidak ada hubungan berarti","Tidak terlibat kelompok","Kurang spontan bicara"]} ]},
+  "DPD": { max:55, groups:[ {label:"Kognitif",items:["Perawatan diri tidak penting","Sulit melakukan perawatan diri"]}, {label:"Afektif",items:["Afek tumpul","Afek datar","Merasa malas","Tidak puas dengan perawatan diri"]}, {label:"Fisiologis",items:["Badan kotor","Rambut kotor","Gigi kotor","Pakaian tidak rapi","Kuku panjang kotor","Jenggot/kumis tidak rapi"]}, {label:"Perilaku — Mandi",items:["Tidak siapkan alat mandi","Tidak lepas pakaian","Tidak basahi badan","Tidak pakai sabun","Tidak gosok tubuh","Tidak bilas badan","Tidak keringkan badan","Tidak pakai pakaian bersih"]}, {label:"Perilaku — Makan",items:["Tidak siapkan alat makan","Tidak cuci tangan","Tidak pindahkan makanan","Tidak menyuap makanan","Tidak bersihkan mulut","Tidak rapikan alat makan"]}, {label:"Perilaku — BAB/BAK",items:["Tidak ke toilet tepat waktu","BAB/BAK tidak pada tempatnya","Tidak lepas celana","Tidak bersihkan alat kelamin","Tidak pakai kembali celana","Tidak siram closet"]}, {label:"Sosial",items:["Sulit minta bantuan perawatan diri","Tidak sampaikan masalah perawatan diri"]} ]}
+};
+
+const TINDAKAN_DATA = {
+  "Halusinasi": { tkn:["Menghardik suara","Cuek terhadap halusinasi","Bercakap-cakap","Jadwal aktivitas harian","Patuh minum obat (8 benar)"], tkjs:["Cognitive Therapy — Sesi 1","Cognitive Therapy — Sesi 2","Cognitive Therapy — Sesi 3","Cognitive Therapy — Sesi 4","ACT — Sesi 1","ACT — Sesi 2","ACT — Sesi 3","ACT — Sesi 4"] },
+  "RPK": { tkn:["Napas dalam","Deeskalasi verbal","Komunikasi asertif","Ibadah/spiritual","Patuh minum obat (8 benar)"], tkjs:["Cognitive Therapy — Sesi 1","Cognitive Therapy — Sesi 2","CT — Sesi 3","CT — Sesi 4","Behavior Therapy — Sesi 1","BT — Sesi 2","CBT — Sesi 1","CBT — Sesi 2","Assertiveness Training — Sesi 1","AT — Sesi 2","AT — Sesi 3","AT — Sesi 4","AT — Sesi 5","ACT — Sesi 1","ACT — Sesi 2","PMR (Progressive Muscle Relaxation)"] },
+  "HDRK": { tkn:["Identifikasi kemampuan positif","Penguatan kemampuan positif","Latihan aktivitas bertahap","Jadwal rutin harian","Patuh minum obat"], tkjs:["Cognitive Therapy — Sesi 1","CT — Sesi 2","CT — Sesi 3","CT — Sesi 4","CBT — Sesi 1","CBT — Sesi 2","CBT — Sesi 3","CBT — Sesi 4"] },
+  "Isolasi Sosial": { tkn:["Latih berkenalan","Bercakap-cakap","Kegiatan sosial kelompok","Diskusi manfaat interaksi","Patuh minum obat"], tkjs:["Social Skill Training — Sesi 1","SST — Sesi 2","SST — Sesi 3","SST — Sesi 4","SST — Sesi 5","Behavior Therapy — Sesi 1","BT — Sesi 2"] },
+  "DPD": { tkn:["Latih mandi","Latih makan dan minum","Latih BAB/BAK","Latih kebersihan lingkungan","Jadwal perawatan diri"], tkjs:["Behavior Therapy — Sesi 1","BT — Sesi 2","BT — Sesi 3","BT — Sesi 4"] }
+};
+
+// ═══════════════════════════════════════════════════════════
+// SUPABASE API LAYER (menggantikan Google Apps Script)
+// ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+// RE-CARE — SUPABASE API LAYER
+// File ini menggantikan SELURUH backend Google Apps Script.
+// Sisipkan konten ini sebagai <script> pertama di re-care_final.html,
+// SEBELUM script utama aplikasi.
+// ═══════════════════════════════════════════════════════════════
+
+// ─── KONFIGURASI — ISI DUA NILAI INI ────────────────────────────
+const SUPABASE_URL = 'https://srikjyqtjccflykugazz.supabase.co';  // ← dari Project Settings > API
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyaWtqeXF0amNjZmx5a3VnYXp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyODI5NDUsImV4cCI6MjA5MDg1ODk0NX0.WiZCtOmj--ohAPMNnwcscCvzOQNtOeUxT3b7VaJwgf4
+'; // ← anon/public key
+
+// ────────────────────────────────────────────────────────────────
+// CLIENT SUPABASE RINGAN (tanpa npm — pakai CDN di HTML)
+// Tambahkan ini di <head> HTML sebelum script ini:
+//   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+// ────────────────────────────────────────────────────────────────
+let _sb = null;
+function getSB() {
+  if (!_sb) _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return _sb;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FUNGSI api() — DROP-IN PENGGANTI FETCH KE GAS
+// Semua pemanggilan api('action', payload) di app tetap sama persis.
+// Hanya implementasi di dalam yang berubah.
+// ═══════════════════════════════════════════════════════════════
+async function api(action, payload = {}) {
+  const cacheKey = 'rc_cache_' + action + JSON.stringify(payload);
+  try {
+    const result = await _dispatch(action, payload);
+    if (result.ok) localStorage.setItem(cacheKey, JSON.stringify(result));
+    return result;
+  } catch (e) {
+    console.error('[API Error]', action, e);
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      toast('<i class="ph-fill ph-wifi-slash"></i> Offline. Menampilkan data terakhir.');
+      return JSON.parse(cached);
+    }
+    return { ok: false, error: e.message || 'Error tidak diketahui' };
+  }
+}
+
+// Router internal — memetakan action ke fungsi Supabase
+async function _dispatch(action, payload) {
+  const sb = getSB();
+  switch (action) {
+    case 'login':           return _login(sb, payload);
+    case 'getPatients':     return _getPatients(sb, payload);
+    case 'savePatient':     return _savePatient(sb, payload);
+    case 'updatePatient':   return _updatePatient(sb, payload);
+    case 'dischargePatient':return _dischargePatient(sb, payload);
+    case 'getPatientStats': return _getPatientStats(sb, payload);
+    case 'saveAssessment':  return _saveAssessment(sb, payload);
+    case 'getTindakan':     return _getTindakan(sb, payload);
+    case 'saveTindakan':    return _saveTindakan(sb, payload);
+    case 'getDashboard':    return _getDashboard(sb, payload);
+    case 'getRoomScores':   return _getRoomScores(sb, payload);
+    case 'getUsers':        return _getUsers(sb, payload);
+    case 'saveUser':        return _saveUser(sb, payload);
+    case 'getFeedback':     return _getFeedback(sb, payload);
+    case 'saveFeedback':    return _saveFeedback(sb, payload);
+    case 'respondFeedback': return _respondFeedback(sb, payload);
+    case 'getPdfData':      return _getPdfData(sb, payload);
+    case 'exportData':      return _exportData(sb, payload);
+    default: return { ok: false, error: `Action tidak dikenal: ${action}` };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════════════
+async function _login(sb, { username, password }) {
+  // Cari email dari tabel users berdasarkan username
+  // (Supabase Auth pakai email, kita simpan username di tabel users)
+  // Konvensi: email = username@recare.internal (tidak perlu valid)
+  const email = `${username}@recare.internal`;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return { ok: false, error: 'Username atau password salah' };
+
+  // Ambil profil dari tabel users
+  const { data: profile } = await sb
+    .from('users')
+    .select('*')
+    .eq('auth_id', data.user.id)
+    .single();
+
+  if (!profile) return { ok: false, error: 'Profil pengguna tidak ditemukan' };
+  if (!profile.active) return { ok: false, error: 'Akun nonaktif. Hubungi Super Admin.' };
+
+  return {
+    ok: true,
+    token: data.session.access_token,
+    user: {
+      id: profile.id,
+      username: profile.username,
+      nama: profile.nama,
+      role: profile.role,
+      ruangan: profile.ruangan
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PATIENTS
+// ═══════════════════════════════════════════════════════════════
+async function _getPatients(sb, { status }) {
+  let q = sb.from('patients').select('*').order('created_at', { ascending: false });
+  if (status === 'aktif') q = q.eq('status', 'aktif');
+  const { data, error } = await q;
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data.map(_mapPatient) };
+}
+
+async function _savePatient(sb, payload) {
+  const row = _toPatientRow(payload);
+  const { data, error } = await sb.from('patients').insert(row).select().single();
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, id: data.id };
+}
+
+async function _updatePatient(sb, payload) {
+  const { id, ...rest } = payload;
+  const row = _toPatientRow(rest);
+  const { error } = await sb.from('patients').update(row).eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+async function _dischargePatient(sb, { id, statusKeluar, tglKeluar, catatan, ruanganTujuan }) {
+  if (statusKeluar === 'Transfer') {
+    // 1. Tutup episode lama
+    const { error: e1 } = await sb.from('patients')
+      .update({ status: 'Transfer', tgl_keluar: tglKeluar, catatan })
+      .eq('id', id);
+    if (e1) return { ok: false, error: e1.message };
+
+    // 2. Ambil data pasien lama untuk episode baru
+    const { data: old } = await sb.from('patients').select('*').eq('id', id).single();
+    if (!old) return { ok: false, error: 'Data pasien tidak ditemukan' };
+
+    // 3. Buat episode baru di ruangan tujuan
+    const { error: e2 } = await sb.from('patients').insert({
+      no_rm: old.no_rm, nama: old.nama, jk: old.jk,
+      tgl_lahir: old.tgl_lahir, ruangan: ruanganTujuan,
+      tgl_masuk: tglKeluar, diagnosa: old.diagnosa,
+      status: 'aktif', episode_ref: id
+    });
+    if (e2) return { ok: false, error: e2.message };
+    return { ok: true };
+  }
+
+  const { error } = await sb.from('patients')
+    .update({ status: statusKeluar, tgl_keluar: tglKeluar, catatan })
+    .eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+async function _getPatientStats(sb, { patientId }) {
+  const { data: patient, error: pe } = await sb
+    .from('patients').select('*').eq('id', patientId).single();
+  if (pe || !patient) return { ok: false, error: 'Pasien tidak ditemukan' };
+
+  const { data: asms } = await sb.from('assessments')
+    .select('*').eq('patient_id', patientId).order('hari');
+
+  const { data: tdk } = await sb.from('tindakan')
+    .select('*').eq('patient_id', patientId).order('hari');
+
+  // Riwayat episode (no_rm sama)
+  const { data: episodes } = await sb.from('patients')
+    .select('*').eq('no_rm', patient.no_rm).order('created_at');
+
+  // Hitung trends per diagnosa
+  const trends = {};
+  for (const dx of (patient.diagnosa || [])) {
+    const dxAsms = (asms || []).filter(a => a.diagnosa === dx);
+    const pres = dxAsms.filter(a => a.tipe === 'pre');
+    const posts = dxAsms.filter(a => a.tipe === 'post');
+    const preV = pres.length ? pres[pres.length - 1].total : null;
+    const postV = posts.length ? posts[posts.length - 1].total : null;
+    const maxV = pres.length ? pres[0].max_total : null;
+    const pct = (preV !== null && postV !== null && maxV > 0)
+      ? Math.round(((preV - postV) / maxV) * 100) : null;
+    trends[dx] = { improvementPct: pct, avgPre: preV, avgPost: postV };
+  }
+
+  return {
+    ok: true,
+    patient: _mapPatient(patient),
+    assessments: (asms || []).map(_mapAssessment),
+    tindakan: (tdk || []).map(_mapTindakan),
+    episodes: (episodes || []).map(_mapPatient),
+    trends
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ASSESSMENTS
+// ═══════════════════════════════════════════════════════════════
+async function _saveAssessment(sb, payload) {
+  const { patientId, diagnosa, tipe, hari, tanggal, scores, total, maxTotal, perawat } = payload;
+  const row = {
+    patient_id: patientId, diagnosa, tipe,
+    hari, tanggal, scores, total,
+    max_total: maxTotal, perawat
+  };
+  // Upsert berdasarkan patient_id + diagnosa + tipe + hari
+  const { error } = await sb.from('assessments')
+    .upsert(row, { onConflict: 'patient_id,diagnosa,tipe,hari', ignoreDuplicates: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TINDAKAN
+// ═══════════════════════════════════════════════════════════════
+async function _getTindakan(sb, { patientId }) {
+  const { data, error } = await sb.from('tindakan')
+    .select('*').eq('patient_id', patientId).order('hari');
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data || []).map(_mapTindakan) };
+}
+
+async function _saveTindakan(sb, payload) {
+  const { patientId, diagnosa, jenisTindakan, item, selesai, hari, tanggal, perawat } = payload;
+  const row = {
+    patient_id: patientId, diagnosa,
+    jenis_tindakan: jenisTindakan, item, selesai, hari, tanggal, perawat
+  };
+  const { error } = await sb.from('tindakan')
+    .upsert(row, { onConflict: 'patient_id,diagnosa,jenis_tindakan,item,hari' });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════════
+async function _getDashboard(sb) {
+  // Semua pasien
+  const { data: patients } = await sb.from('patients').select('id, nama, ruangan, diagnosa, status, tgl_masuk');
+
+  const aktif = patients.filter(p => p.status === 'aktif');
+  const selesai = patients.filter(p => ['Acc','APK','Rujuk','MD'].includes(p.status));
+
+  // Ambil assessments untuk pasien aktif terbaru (max 20)
+  const recentIds = aktif.slice(0, 20).map(p => p.id);
+  const { data: asms } = recentIds.length
+    ? await sb.from('assessments').select('*').in('patient_id', recentIds)
+    : { data: [] };
+
+  // Hitung dxStats
+  const DX_LIST = ['Halusinasi', 'RPK', 'HDRK', 'Isolasi Sosial', 'DPD'];
+  const dxStats = {};
+  for (const dx of DX_LIST) {
+    const patsWithDx = patients.filter(p => (p.diagnosa || []).includes(dx));
+    const activeCount = patsWithDx.filter(p => p.status === 'aktif').length;
+    const completedCount = patsWithDx.filter(p => ['Acc','APK','Rujuk','MD'].includes(p.status)).length;
+
+    // Hitung rata-rata perbaikan dari assessments
+    let totalPct = 0, countPct = 0, sumPre = 0, sumPost = 0, countPP = 0;
+    for (const p of patsWithDx) {
+      const pAsms = (asms || []).filter(a => a.patient_id === p.id && a.diagnosa === dx);
+      const pres = pAsms.filter(a => a.tipe === 'pre');
+      const posts = pAsms.filter(a => a.tipe === 'post');
+      if (pres.length && posts.length) {
+        const preV = pres[pres.length - 1].total;
+        const postV = posts[posts.length - 1].total;
+        const maxV = pres[0].max_total;
+        if (maxV > 0) {
+          totalPct += ((preV - postV) / maxV) * 100;
+          countPct++;
+          sumPre += preV; sumPost += postV; countPP++;
+        }
+      }
+    }
+    dxStats[dx] = {
+      activeCount, completedCount,
+      avgImprovement: countPct > 0 ? Math.round(totalPct / countPct) : null,
+      avgPre: countPP > 0 ? Math.round(sumPre / countPP) : null,
+      avgPost: countPP > 0 ? Math.round(sumPost / countPP) : null
+    };
+  }
+
+  // Recent patients dengan skor terakhir
+  const recentPatients = aktif.slice(0, 10).map(p => {
+    const pAsms = (asms || []).filter(a => a.patient_id === p.id);
+    const pres = pAsms.filter(a => a.tipe === 'pre');
+    const posts = pAsms.filter(a => a.tipe === 'post');
+    return {
+      ...p, id: p.id,
+      latestPre: pres.length ? pres[pres.length - 1].total : null,
+      latestPost: posts.length ? posts[posts.length - 1].total : null,
+      latestPreMax: pres.length ? pres[0].max_total : 50
+    };
+  });
+
+  return {
+    ok: true,
+    summary: { totalActive: aktif.length, totalCompleted: selesai.length, totalAll: patients.length },
+    dxStats,
+    recentPatients
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROOM SCORES
+// ═══════════════════════════════════════════════════════════════
+async function _getRoomScores(sb) {
+  // Pakai VIEW yang sudah dibuat di schema
+  const { data, error } = await sb.from('v_room_scores').select('*');
+  if (error) {
+    // Fallback: hitung manual jika view belum ada
+    return _getRoomScoresFallback(sb);
+  }
+  const result = (data || []).map(r => ({
+    ruangan: r.ruangan,
+    activeCount: r.active_count,
+    completedCount: r.completed_count,
+    avgScore: r.avg_score
+  }));
+  return { ok: true, data: result };
+}
+
+async function _getRoomScoresFallback(sb) {
+  const { data: patients } = await sb.from('patients').select('id, ruangan, status');
+  const { data: asms } = await sb.from('assessments').select('patient_id, tipe, total, max_total');
+  const RUANGAN = ['Antasena','Abimanyu','Antareja','Arimbi','Basudewa','Bisma','Bratasena','Dewi Amba','Drupadi (UPIP Wanita)','Gatotkaca','Parikesit','IO (Dewi Sri)','Inst. NAPZA (Rama)','Laksmana (UPIP Pria)','Subadra','Srikandi','Shinta','Sadewa','Saraswati','Utari','Yudistira'];
+  const result = RUANGAN.map(ruangan => {
+    const rPats = (patients || []).filter(p => p.ruangan === ruangan);
+    const rCompleted = rPats.filter(p => ['Acc','APK','Rujuk','MD'].includes(p.status));
+    let totalPct = 0, count = 0;
+    for (const p of rPats) {
+      const pAsms = (asms || []).filter(a => a.patient_id === p.id);
+      const pres = pAsms.filter(a => a.tipe === 'pre');
+      const posts = pAsms.filter(a => a.tipe === 'post');
+      if (pres.length && posts.length && pres[0].max_total > 0) {
+        totalPct += ((pres[0].total - posts[0].total) / pres[0].max_total) * 100;
+        count++;
+      }
+    }
+    return {
+      ruangan,
+      activeCount: rPats.filter(p => p.status === 'aktif').length,
+      completedCount: rCompleted.length,
+      avgScore: count > 0 ? Math.round(totalPct / count) : null
+    };
+  });
+  return { ok: true, data: result };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// USERS
+// ═══════════════════════════════════════════════════════════════
+async function _getUsers(sb) {
+  const { data, error } = await sb.from('users').select('*').order('nama');
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data || [] };
+}
+
+async function _saveUser(sb, payload) {
+  const { id, username, password, nama, role, ruangan, active } = payload;
+
+  if (id) {
+    // Update profil
+    const { error } = await sb.from('users')
+      .update({ username, nama, role, ruangan, active }).eq('id', id);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  // Buat user baru di Supabase Auth + tabel users
+  // Admin API dibutuhkan untuk buat user tanpa verifikasi email.
+  // Di sini kita pakai pendekatan invite: buat dengan email internal.
+  const email = `${username}@recare.internal`;
+
+  // Panggil Edge Function atau Admin API — di frontend biasa tidak bisa buat user baru.
+  // Solusi: gunakan Supabase Admin via service_role key (JANGAN di frontend!)
+  // Untuk sementara, tampilkan instruksi manual:
+  return {
+    ok: false,
+    error: `Untuk buat user baru, gunakan Supabase Dashboard → Authentication → Add User (email: ${email}), lalu jalankan SQL: INSERT INTO public.users (auth_id, username, nama, role, ruangan) VALUES ('<UUID>', '${username}', '${nama}', '${role}', '${ruangan}');`
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FEEDBACK
+// ═══════════════════════════════════════════════════════════════
+async function _getFeedback(sb) {
+  const { data, error } = await sb.from('feedback')
+    .select('*, from_user:from_user_id(nama)')
+    .order('created_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data || []).map(f => ({
+    id: f.id,
+    from: f.from_user?.nama || 'Super Admin',
+    pesan: f.pesan,
+    respons: f.respons,
+    status: f.status,
+    patientId: f.patient_id,
+    toRuangan: f.to_ruangan
+  })) };
+}
+
+async function _saveFeedback(sb, { pesan, adminId, patientId }) {
+  // Cari ruangan dari user tujuan
+  const { data: targetUser } = await sb.from('users').select('ruangan').eq('id', adminId).single();
+  const { error } = await sb.from('feedback').insert({
+    from_user_id: S.user?.id,
+    to_ruangan: targetUser?.ruangan,
+    patient_id: patientId || null,
+    pesan, status: 'pending'
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+async function _respondFeedback(sb, { id, respons }) {
+  const { error } = await sb.from('feedback')
+    .update({ respons, status: 'sudah_ditanggapi', responded_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PDF DATA
+// ═══════════════════════════════════════════════════════════════
+async function _getPdfData(sb, { patientId }) {
+  const { data: patient } = await sb.from('patients').select('*').eq('id', patientId).single();
+  const { data: asms } = await sb.from('assessments').select('*').eq('patient_id', patientId).order('hari');
+  const { data: tdk } = await sb.from('tindakan').select('*').eq('patient_id', patientId).order('hari');
+  if (!patient) return { ok: false, error: 'Pasien tidak ditemukan' };
+  return {
+    ok: true,
+    pasien: _mapPatient(patient),
+    assessments: (asms || []).map(_mapAssessment),
+    tindakan: (tdk || []).map(_mapTindakan),
+    pencetak: {
+      nama: S.user?.nama || '—',
+      ruangan: S.user?.ruangan || 'Semua Ruangan',
+      role: S.user?.role || '—',
+      tglCetak: new Date().toISOString().split('T')[0]
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXPORT CSV
+// ═══════════════════════════════════════════════════════════════
+async function _exportData(sb) {
+  const { data: patients } = await sb.from('patients').select('*').order('created_at', { ascending: false });
+  const { data: asms } = await sb.from('assessments').select('*');
+  if (!patients) return { ok: false, error: 'Gagal mengambil data' };
+
+  const rows = [['No.RM','Nama','JK','Ruangan','Tgl Masuk','Tgl Keluar','Status','Diagnosa','Skor Pre','Skor Post','% Perbaikan']];
+  for (const p of patients) {
+    const pAsms = (asms || []).filter(a => a.patient_id === p.id);
+    const pres = pAsms.filter(a => a.tipe === 'pre');
+    const posts = pAsms.filter(a => a.tipe === 'post');
+    const preV = pres.length ? pres[pres.length - 1].total : '';
+    const postV = posts.length ? posts[posts.length - 1].total : '';
+    const maxV = pres.length ? pres[0].max_total : 0;
+    const pct = preV !== '' && postV !== '' && maxV > 0
+      ? Math.round(((preV - postV) / maxV) * 100) + '%' : '';
+    rows.push([p.no_rm, p.nama, p.jk, p.ruangan, p.tgl_masuk, p.tgl_keluar || '', p.status,
+      (p.diagnosa || []).join('; '), preV, postV, pct]);
+  }
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  return { ok: true, csv };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAPPER — konversi snake_case DB → camelCase frontend
+// ═══════════════════════════════════════════════════════════════
+function _mapPatient(p) {
+  return {
+    id: p.id,
+    noRM: p.no_rm,
+    nama: p.nama,
+    namaInisial: p.nama.split(' ').map((w, i) => i === 0 ? w[0] + '.' : w[0] + '.').join(' '),
+    jk: p.jk,
+    tglLahir: p.tgl_lahir,
+    ruangan: p.ruangan,
+    tglMasuk: p.tgl_masuk,
+    tglKeluar: p.tgl_keluar,
+    status: p.status,
+    diagnosa: p.diagnosa || [],
+    catatan: p.catatan,
+    episodeRef: p.episode_ref
+  };
+}
+
+function _mapAssessment(a) {
+  return {
+    id: a.id,
+    patientId: a.patient_id,
+    diagnosa: a.diagnosa,
+    tipe: a.tipe,
+    hari: a.hari,
+    tanggal: a.tanggal,
+    scores: a.scores,
+    total: a.total,
+    maxTotal: a.max_total,
+    perawat: a.perawat
+  };
+}
+
+function _mapTindakan(t) {
+  return {
+    id: t.id,
+    patientId: t.patient_id,
+    diagnosa: t.diagnosa,
+    jenisTindakan: t.jenis_tindakan,
+    item: t.item,
+    selesai: t.selesai,
+    hari: t.hari,
+    tanggal: t.tanggal,
+    perawat: t.perawat
+  };
+}
+
+function _toPatientRow(p) {
+  return {
+    no_rm: p.noRM,
+    nama: p.nama,
+    jk: p.jk,
+    tgl_lahir: p.tglLahir || null,
+    ruangan: p.ruangan,
+    tgl_masuk: p.tglMasuk,
+    diagnosa: p.diagnosa,
+    catatan: p.catatan || null,
+    status: 'aktif'
+  };
+}
+
+
+// Helper untuk Caching UI (Tanpa Blocking Spinner)
+async function fetchWithCacheUX(action, payload, renderCallback, loaderMsg) {
+  const cacheKey = 'rc_cache_' + action + JSON.stringify(payload);
+  const cached = localStorage.getItem(cacheKey);
+  
+  // 1. Tampilkan Cache Dulu (Instant)
+  if (cached) {
+    renderCallback(JSON.parse(cached));
+    document.getElementById('syncIndicator').classList.add('active'); // Indikator kecil muter
+  } else {
+    showLoader(loaderMsg); // Layar penuh karena belum ada cache sama sekali
+  }
+
+  // 2. Ambil data baru (Update)
+  const res = await api(action, payload);
+  hideLoader();
+  document.getElementById('syncIndicator').classList.remove('active');
+  
+  // 3. Render ulang jika sukses
+  if (res.ok) renderCallback(res);
+  else if (!cached) toast(`<i class="ph-fill ph-warning"></i> Gagal memuat: ${res.error}`);
+}
+
+function toggleTheme() { const el = document.documentElement; if (el.getAttribute('data-theme') === 'dark') { el.removeAttribute('data-theme'); localStorage.setItem('rc_theme', 'light'); } else { el.setAttribute('data-theme', 'dark'); localStorage.setItem('rc_theme', 'dark'); } }
+
+async function doLogin() {
+  const username = document.getElementById('lgUser').value.trim(); const password = document.getElementById('lgPass').value.trim();
+  if (!username || !password) { document.getElementById('lgErr').innerHTML = '<i class="ph-fill ph-warning"></i> Isi username dan password'; return; }
+  document.getElementById('lgBtn').innerHTML = '<span class="spinner"></span>'; document.getElementById('lgErr').textContent = '';
+  
+  const res = await api('login', { username, password });
+  if (res.ok) finishLogin(res); else { document.getElementById('lgErr').innerHTML = `<i class="ph-fill ph-warning"></i> ${res.error || 'Login gagal'}`; document.getElementById('lgBtn').innerHTML = 'Masuk <i class="ph-bold ph-arrow-right"></i>'; }
+}
+
+function finishLogin(res) {
+  S.user = res.user; S.token = res.token; sessionStorage.setItem('rc_token', res.token); sessionStorage.setItem('rc_user', JSON.stringify(res.user));
+  document.getElementById('loginScreen').style.display = 'none'; document.getElementById('appShell').style.display = 'flex'; document.getElementById('lgBtn').innerHTML = 'Masuk <i class="ph-bold ph-arrow-right"></i>';
+  setupUI(); loadDashboard();
+}
+
+function logout() { S.user = null; S.token = null; sessionStorage.clear(); document.getElementById('appShell').style.display = 'none'; document.getElementById('loginScreen').style.display = 'flex'; document.getElementById('lgUser').value = ''; document.getElementById('lgPass').value = ''; }
+
+window.addEventListener('DOMContentLoaded', () => {
+  const t = sessionStorage.getItem('rc_token'); const u = sessionStorage.getItem('rc_user');
+  if (t && u) { S.token = t; S.user = JSON.parse(u); document.getElementById('loginScreen').style.display = 'none'; document.getElementById('appShell').style.display = 'flex'; setupUI(); loadDashboard(); }
+  document.getElementById('asm-tgl').value = today(); document.getElementById('tk-tgl').value = today(); document.getElementById('ep-tglMasuk').value = today(); document.getElementById('lb-date').value = today(); populateSelects();
+});
+
+// ═══════════════════════════════════════════════════════════
+// UI SETUP & ROLE BASED ACCESS CONTROL (RBAC)
+// ═══════════════════════════════════════════════════════════
+function setupUI() {
+  const u = S.user; document.getElementById('sbAvatar').textContent = (u.nama || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase(); document.getElementById('sbUname').textContent = u.nama || u.username;
+  const roleLabel = { super_admin: 'Super Admin', admin: 'Admin (Karu/Katim)', user: 'Perawat Pelaksana' };
+  document.getElementById('sbUrole').textContent = (u.ruangan ? u.ruangan + ' · ' : '') + (roleLabel[u.role] || u.role); document.getElementById('topRole').textContent = roleLabel[u.role] || u.role;
+  buildNavMenu(); loadPersonalNotes(); 
+}
+
+function buildNavMenu() {
+  const r = S.user.role;
+  const nav = [
+    { section: 'Menu Utama' },
+    { key: 'dashboard', icon: '<i class="ph-bold ph-squares-four"></i>', label: 'Dashboard' },
+    { key: 'pasien', icon: '<i class="ph-bold ph-users"></i>', label: 'Pasien Aktif' },
+    { key: 'database', icon: '<i class="ph-bold ph-database"></i>', label: 'Database Pasien' },
+    { section: 'Penilaian' },
+    { key: 'asm', icon: '<i class="ph-bold ph-clipboard-text"></i>', label: 'Tanda & Gejala' },
+    { key: 'tindakan', icon: '<i class="ph-bold ph-pill"></i>', label: 'Tindakan Kep.' },
+    { section: 'Laporan' },
+    ...(r !== 'super_admin' ? [{ key: 'logbook', icon: '<i class="ph-bold ph-book-open-text"></i>', label: 'Logbook Harian' }] : []),
+    { key: 'ruangan', icon: '<i class="ph-bold ph-hospital"></i>', label: 'Skor Ruangan' },
+    { key: 'laporan', icon: '<i class="ph-bold ph-chart-bar"></i>', label: 'Laporan & Analitik' },
+    ...(r === 'super_admin' || r === 'admin' ? [{ key: 'feedback', icon: '<i class="ph-bold ph-chat-circle-dots"></i>', label: 'Feedback' }] : []),
+    ...(r === 'super_admin' ? [{ section: 'Admin' }, { key: 'users', icon: '<i class="ph-bold ph-user-gear"></i>', label: 'Pengguna' }] : [])
+  ];
+  
+  const el = document.getElementById('sbNav');
+  el.innerHTML = nav.map(n => {
+    if (n.section) return `<div class="sb-section">${n.section}</div>`;
+    return `<div class="sb-item ${n.key === S.currentPage ? 'active' : ''}" onclick="nav('${n.key}')"><span class="ico">${n.icon}</span>${n.label}</div>`;
+  }).join('');
+}
+
+function nav(key) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); const page = document.getElementById('pg-' + key); if (page) page.classList.add('active'); S.currentPage = key; buildNavMenu();
+  const titles = { dashboard: 'Dashboard', pasien: 'Pasien Aktif', database: 'Database Pasien', asm: 'Tanda & Gejala', tindakan: 'Tindakan Keperawatan', logbook: 'Logbook Harian', ruangan: 'Skor Ruangan', laporan: 'Laporan', feedback: 'Feedback', users: 'Pengguna' }; document.getElementById('pageTitle').textContent = titles[key] || key; closeSb();
+
+  if (key === 'dashboard') loadDashboard(); else if (key === 'pasien') loadPasien(); else if (key === 'database') loadDatabase(); else if (key === 'ruangan') loadRuangan(); else if (key === 'laporan') loadLaporan(); else if (key === 'logbook') loadLogbook(); else if (key === 'feedback') loadFeedback(); else if (key === 'users') loadUsers();
+}
+
+// ═══════════════════════════════════════════════════════════
+// DATA FETCHING DENGAN CACHE (STALE-WHILE-REVALIDATE)
+// ═══════════════════════════════════════════════════════════
+function loadDashboard() { fetchWithCacheUX('getDashboard', {}, renderDashboard, 'Memuat dashboard...'); }
+function loadPasien() { fetchWithCacheUX('getPatients', { status: 'aktif' }, (res) => { S.patients = [...S.patients.filter(p => p.status !== 'aktif'), ...res.data]; refreshPatientSelects(); renderPasienTable(res.data); }, 'Memuat data pasien...'); }
+function loadDatabase() { fetchWithCacheUX('getPatients', {}, (res) => { S.patients = res.data; refreshPatientSelects(); renderDBTable(res.data); }, 'Memuat database...'); }
+function loadRuangan() { fetchWithCacheUX('getRoomScores', {}, (res) => { renderRoomScores(res.data); }, 'Memuat skor ruangan...'); }
+function loadUsers() { fetchWithCacheUX('getUsers', {}, (res) => { renderUsers(res.data); }, 'Memuat pengguna...'); }
+function loadFeedback() { fetchWithCacheUX('getFeedback', {}, (res) => { renderFeedback(res.data); }, 'Memuat feedback...'); }
+
+// ═══════════════════════════════════════════════════════════
+// RENDERING FUNCTIONS
+// ═══════════════════════════════════════════════════════════
+function renderDashboard(data) { 
+  const { summary, dxStats, recentPatients } = data; set('d-aktif', summary.totalActive); set('d-selesai', summary.totalCompleted); set('d-total', summary.totalAll); const improves = Object.values(dxStats).map(d => d.avgImprovement).filter(v => v !== null); set('d-pct', improves.length ? Math.round(improves.reduce((a, b) => a + b, 0) / improves.length) + '%' : '—'); document.getElementById('d-dxGrid').innerHTML = ['Halusinasi', 'RPK', 'HDRK', 'Isolasi Sosial', 'DPD'].map(dx => { const d = dxStats[dx] || {}; const pct = d.avgImprovement; const color = DX_COLORS[dx] || 'var(--navy)'; const pre = d.avgPre, post = d.avgPost; return `<div class="dx-card" data-dx="${dx}"><div class="dx-name">${dx}</div><div class="dx-pct" style="color:${color}">${pct !== null && pct !== undefined ? pct + '%' : '—'}</div><div class="dx-bar"><div class="dx-fill" style="width:${pct || 0}%;background:${color}"></div></div><div class="dx-meta"><span>Aktif: <strong>${d.activeCount || 0}</strong></span><span>Selesai: <strong>${d.completedCount || 0}</strong></span></div>${pre !== null && pre !== undefined ? `<div class="dx-pre-post"><div class="dpp-box" style="background:${color}20"><div class="dpp-val" style="color:${color}">${pre}</div><div class="dpp-lbl">Pre</div></div><span style="color:var(--text3)"><i class="ph-bold ph-arrow-right"></i></span><div class="dpp-box" style="background:var(--green2)"><div class="dpp-val" style="color:var(--green)">${post ?? '—'}</div><div class="dpp-lbl">Post</div></div></div>` : ''}</div>`; }).join(''); const tbody = document.getElementById('d-table'); if (!recentPatients || !recentPatients.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty"><div class="empty-ico"><i class="ph-duotone ph-users-three"></i></div><div class="empty-txt">Belum ada pasien aktif</div></div></td></tr>'; } else { tbody.innerHTML = recentPatients.map(p => { const pre = p.latestPre, post = p.latestPost, mx = p.latestPreMax || 50; const pct = pre !== null && pre !== undefined && post !== null && post !== undefined ? Math.round(((pre - post) / mx) * 100) : null; return `<tr><td><a href="#" onclick="showPatientDetail('${p.id}')" style="font-weight:600;color:var(--navy)">${p.nama}</a></td><td><span class="badge b-navy" style="font-size:10px">${p.ruangan}</span></td><td>${(p.diagnosa || []).map(d => dxBadge(d)).join(' ')}</td><td>${pre ?? '—'}</td><td>${post ?? '—'}</td><td>${pct !== null ? `<span style="color:${pct>0?'var(--green)':'var(--red)'};font-weight:700">${pct}%</span>` : '—'}</td><td><div style="display:flex;gap:4px"><button class="btn btn-teal btn-icon btn-sm" onclick="quickAsm('${p.id}')" title="Input Tanda Gejala"><i class="ph-bold ph-clipboard-text"></i></button><button class="btn btn-primary btn-icon btn-sm" onclick="quickTindakan('${p.id}')" title="Input Tindakan"><i class="ph-bold ph-pill"></i></button><button class="btn btn-danger btn-icon btn-sm" onclick="openKeluar('${p.id}')" title="Keluarkan"><i class="ph-bold ph-sign-out"></i></button></div></td></tr>`; }).join(''); } 
+  // Leaderboard fetch non-blocking
+  api('getRoomScores').then(r => { if(r.ok) renderRoomLeaderboard(r.data); });
+  recentPatients.forEach(rp => { if (!S.patients.find(p => p.id === rp.id)) S.patients.push(rp); }); refreshPatientSelects(); 
+}
+
+function renderRoomLeaderboard(data) { const top = data.filter(r => r.avgScore !== null).slice(0, 8); const el = document.getElementById('d-rooms'); if (!top.length) { el.innerHTML = '<div class="empty"><div class="empty-txt">Belum ada episode selesai</div></div>'; return; } const rankClass = ['r1', 'r2', 'r3']; el.innerHTML = top.map((r, i) => `<div class="room-item"><div class="room-rank ${rankClass[i] || ''}">${i + 1}</div><div class="room-info"><div class="room-name">${r.ruangan}</div><div class="room-meta">${r.completedCount} ep. selesai · ${r.activeCount} aktif</div></div><div class="room-pct" style="color:${r.avgScore>=50?'var(--green)':r.avgScore>=25?'var(--orange)':'var(--red)'}">${r.avgScore}%</div></div>`).join(''); }
+
+function renderRoomScores(data) { document.getElementById('room-grid').innerHTML = [...data].sort((a,b)=>(b.avgScore||0)-(a.avgScore||0)).map(r => { const pct = r.avgScore; const color = pct===null?'var(--text3)':pct>=50?'var(--green)':pct>=25?'var(--orange)':'var(--red)'; return `<div class="card" style="padding:16px"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px"><div style="font-weight:700;font-size:14px;color:var(--navy)">${r.ruangan}</div><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;color:${color}">${pct!==null?pct+'%':'—'}</div></div><div class="sbar" style="margin-bottom:12px"><div class="sfill" style="width:${pct||0}%;background:${color}"></div></div><div style="display:flex;gap:16px;font-size:12px;color:var(--text3)"><span><i class="ph-fill ph-circle text-green"></i> Aktif: <strong>${r.activeCount}</strong></span><span><i class="ph-bold ph-check-circle text-navy"></i> Selesai: <strong>${r.completedCount}</strong></span></div></div>`; }).join(''); }
+
+function renderUsers(data) { document.getElementById('t-users').innerHTML = data.map(u => `<tr><td style="font-family:monospace">${u.username}</td><td>${u.nama}</td><td><span class="badge ${u.role==='super_admin'?'b-purple':u.role==='admin'?'b-navy':'b-green'}">${u.role}</span></td><td>${u.ruangan||'—'}</td><td><span class="badge ${u.active?'b-green':'b-red'}">${u.active?'Aktif':'Nonaktif'}</span></td><td><button class="btn btn-ghost btn-sm" onclick="editUser('${u.id}')"><i class="ph-bold ph-pencil-simple"></i> Edit</button></td></tr>`).join(''); }
+
+function renderFeedback(data) {
+  const btnNewFb = document.getElementById('btn-newFb'); if (btnNewFb) btnNewFb.style.display = (S.user.role === 'super_admin') ? 'inline-flex' : 'none';
+  document.getElementById('fb-list').innerHTML = data.length ? data.map(f => `<div class="fb-item"><div class="fb-meta"><span style="font-size:13px;font-weight:700;color:var(--navy);"><i class="ph-bold ph-user"></i> ${f.patientId||'Umum'}</span><span class="badge ${f.status==='sudah_ditanggapi'?'b-green':'b-orange'}">${f.status==='sudah_ditanggapi'?'Sudah Ditanggapi':'Belum Ditanggapi'}</span></div><div class="fb-msg">${f.pesan}</div>${f.respons?`<div class="fb-reply"><i class="ph-bold ph-arrow-elbow-down-right"></i> ${f.respons}</div>`:''}${S.user.role==='admin' && f.status!=='sudah_ditanggapi' ? `<div style="margin-top:12px;display:flex;gap:10px"><input class="fi" id="fbr_${f.id}" placeholder="Tulis respons balasan Anda di sini..." style="flex:1"><button class="btn btn-teal btn-sm" onclick="replyFb('${f.id}')"><i class="ph-bold ph-paper-plane-right"></i> Kirim</button></div>` : ''}</div>`).join('') : '<div class="empty"><div class="empty-ico"><i class="ph-duotone ph-chat-circle-dots"></i></div><div class="empty-txt">Belum ada pesan feedback</div></div>';
+}
+
+function savePersonalNotes() { if(S.user) localStorage.setItem('rc_notes_' + S.user.username, document.getElementById('personal-notes').value); }
+function loadPersonalNotes() { if(S.user && document.getElementById('personal-notes')) { const s = localStorage.getItem('rc_notes_' + S.user.username); if(s) document.getElementById('personal-notes').value = s; } }
+
+function appendToLogbook(type, patientName, noRM, ruangan, dx, detail) { if (!S.user) return; const key = 'rc_logbook_' + S.user.username; let logs = JSON.parse(localStorage.getItem(key) || '[]'); logs.push({ id: Date.now(), tanggal: today(), waktu: new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'}), perawat: S.user.nama, type, patientName, noRM, ruangan, dx, detail }); localStorage.setItem(key, JSON.stringify(logs)); }
+function loadLogbook() { if (!S.user) return; const dateStr = document.getElementById('lb-date').value || today(); const key = 'rc_logbook_' + S.user.username; const allLogs = JSON.parse(localStorage.getItem(key) || '[]'); const dayLogs = allLogs.filter(L => L.tanggal === dateStr); const tbody = document.getElementById('t-logbook'); if (dayLogs.length === 0) { tbody.innerHTML = `<tr><td colspan="6"><div class="empty"><div class="empty-ico"><i class="ph-duotone ph-book-open-text"></i></div><div class="empty-txt">Tidak ada catatan aktivitas pada tanggal ini.</div></div></td></tr>`; return; } dayLogs.sort((a,b) => b.id - a.id); tbody.innerHTML = dayLogs.map(L => `<tr><td style="font-weight:700; color:var(--text2)">${L.waktu}</td><td><span class="badge ${L.type.includes('Tindakan')?'b-teal':'b-orange'}">${L.type}</span></td><td><strong>${L.patientName}</strong><br><span style="font-size:10.5px; color:var(--text3); font-family:monospace">${L.noRM}</span></td><td>${L.ruangan}</td><td>${dxBadge(L.dx)}</td><td style="font-size:12.5px; color:var(--text2)">${L.detail}</td></tr>`).join(''); }
+
+function renderPasienTable(data) { const tbody = document.getElementById('t-pasien'); if (!data.length) { tbody.innerHTML = '<tr><td colspan="9"><div class="empty"><div class="empty-ico"><i class="ph-duotone ph-users"></i></div><div class="empty-txt">Belum ada pasien aktif sesuai filter</div></div></td></tr>'; return; } tbody.innerHTML = data.map(p => { const {pre, post, pct} = getScores(p.id); return `<tr><td style="font-family:monospace;font-size:11px">${p.noRM}</td><td><a href="#" onclick="showPatientDetail('${p.id}')" style="font-weight:600;color:var(--navy)">${p.nama}</a></td><td><span class="badge b-navy" style="font-size:10px">${p.ruangan}</span></td><td>${(p.diagnosa||[]).map(d=>dxBadge(d)).join(' ')}</td><td style="font-size:11.5px">${p.tglMasuk||'—'}</td><td>${pre??'—'}</td><td>${post??'—'}</td><td>${pct!==null?`<span style="color:${pct>0?'var(--green)':'var(--red)'};font-weight:700"><i class="ph-bold ${pct>0?'ph-arrow-down':pct<0?'ph-arrow-up':''}"></i> ${Math.abs(pct)}</span>`:'—'}</td><td><div style="display:flex;gap:6px"><button class="btn btn-ghost btn-icon btn-sm" title="Edit Pasien" onclick="openEditPat('${p.id}')"><i class="ph-bold ph-pencil-simple"></i></button><button class="btn btn-teal btn-icon btn-sm" title="Input Tanda Gejala" onclick="quickAsm('${p.id}')"><i class="ph-bold ph-clipboard-text"></i></button><button class="btn btn-primary btn-icon btn-sm" title="Input Tindakan" onclick="quickTindakan('${p.id}')"><i class="ph-bold ph-pill"></i></button><button class="btn btn-danger btn-icon btn-sm" title="Keluarkan/Transfer" onclick="openKeluar('${p.id}')"><i class="ph-bold ph-sign-out"></i></button></div></td></tr>`; }).join(''); }
+function renderDBTable(data) { const tbody = document.getElementById('t-db'); if (!data.length) { tbody.innerHTML = '<tr><td colspan="10"><div class="empty"><div class="empty-ico"><i class="ph-duotone ph-database"></i></div><div class="empty-txt">Tidak ada data ditemukan</div></div></td></tr>'; return; } tbody.innerHTML = data.map(p => { const {pre, post, pct} = getScores(p.id); return `<tr><td style="font-family:monospace;font-size:11.5px">${p.noRM}</td><td><a href="#" onclick="showPatientDetail('${p.id}')" style="font-weight:600;color:var(--navy)">${p.nama}</a></td><td>${p.ruangan}</td><td>${(p.diagnosa||[]).slice(0,2).map(d=>dxBadge(d)).join(' ')}</td><td style="font-size:11.5px">${p.tglMasuk||'—'}</td><td style="font-size:11.5px">${p.tglKeluar||'—'}</td><td><span class="badge ${STATUS_BADGE[p.status]||'b-navy'}">${p.status}</span></td><td>${pre??'—'}</td><td>${post??'—'}</td><td>${pct!==null?`<span style="color:${pct>0?'var(--green)':'var(--red)'};font-weight:700">${pct>0?'+':''}${pct}%</span>`:'—'}</td></tr>`; }).join(''); }
+function filterPasien() { const s = document.getElementById('s-pasien').value.toLowerCase(); const r = document.getElementById('s-ruangan').value; const dx = document.getElementById('s-dx').value; let data = S.patients.filter(p => p.status === 'aktif'); if (s) data = data.filter(p => p.nama.toLowerCase().includes(s) || p.noRM.includes(s)); if (r) data = data.filter(p => p.ruangan === r); if (dx) data = data.filter(p => (p.diagnosa||[]).includes(dx)); renderPasienTable(data); }
+function filterDB() { const s = document.getElementById('s-db').value.toLowerCase(); const st = document.getElementById('s-dbStatus').value; let data = S.patients; if (s) data = data.filter(p => p.nama.toLowerCase().includes(s) || p.noRM.includes(s)); if (st) data = data.filter(p => st === 'aktif' ? p.status === 'aktif' : p.status === st); renderDBTable(data); }
+
+async function showPatientDetail(pid) { currentDetailPatientId = pid; showLoader('Memuat detail pasien...'); let detail; if (!API_URL) { const p = S.patients.find(x => x.id === pid); const asms = (S.assessments[pid] || []); const tdk = (S.tindakan[pid] || []); detail = { ok: true, patient: p, assessments: asms, tindakan: tdk, episodes: S.patients.filter(x => x.noRM === p?.noRM) }; } else { detail = await api('getPatientStats', { patientId: pid }); } hideLoader(); if (!detail.ok || !detail.patient) return toast(`<i class="ph-fill ph-x-circle"></i> Pasien tidak ditemukan`); const p = detail.patient; const asms = detail.assessments || []; const trends = detail.trends || {}; const umur = p.tglLahir ? Math.floor((new Date() - new Date(p.tglLahir)) / 31557600000) + ' Tahun' : '-'; const dxCards = (p.diagnosa || []).map(dx => { const dxAsms = asms.filter(a => a.diagnosa === dx).sort((a, b) => Number(a.hari) - Number(b.hari)); const t = trends[dx] || {}; const pct = t.improvementPct; const color = DX_COLORS[dx] || 'var(--navy)'; const bgColor = `${color}15`; const scores = dxAsms.map(a => Number(a.total)); const maxT = dxAsms.length ? Number(dxAsms[0].maxTotal) : 50; const spark = buildSparkline(scores, maxT, color); const pre = dxAsms.find(a => a.tipe === 'pre')?.total ?? '—'; const lastPost = [...dxAsms].reverse().find(a => a.tipe === 'post')?.total ?? '—'; return `<div class="pat-dx-card" style="background:${bgColor};border:1px solid ${color}30"><div class="pat-dx-label" style="color:${color}">${dx}</div><div class="pat-dx-pct" style="color:${color}">${pct !== null && pct !== undefined ? pct + '%' : '—'}</div><div style="font-size:10px;color:${color};opacity:.7;margin-bottom:6px">penurunan gejala</div><div class="dx-bar" style="margin-bottom:8px"><div class="dx-fill" style="width:${pct||0}%;background:${color}"></div></div><div style="display:flex;gap:8px;font-size:11px;margin-bottom:8px"><span style="color:var(--text2)">Skor Pre: <strong>${pre}</strong></span><span style="color:var(--text2)">Skor Post: <strong>${lastPost}</strong></span><span style="color:var(--text2)">Max: <strong>${maxT}</strong></span></div>${spark}</div>`; }).join(''); const asmRows = asms.map(a => `<tr><td>Hari ${a.hari}</td><td>${dxBadge(a.diagnosa)}</td><td><span class="badge ${a.tipe==='pre'?'b-red':'b-green'}">${a.tipe.toUpperCase()}</span></td><td><strong>${a.total}</strong> / ${a.maxTotal}</td><td style="font-size:11.5px">${a.tanggal||''}</td><td style="font-size:11.5px;color:var(--text3)">${a.perawat||''}</td></tr>`).join(''); document.getElementById('mo-detail-body').innerHTML = `<div class="pat-hero"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div class="pat-id">No. RM: ${p.noRM}</div><div class="pat-name">${p.nama}</div></div><span class="badge ${STATUS_BADGE[p.status]||'b-navy'}">${p.status}</span></div><div class="pat-chips"><span class="chip"><i class="ph-bold ph-map-pin"></i> ${p.ruangan}</span><span class="chip"><i class="ph-bold ph-cake"></i> ${umur}</span><span class="chip"><i class="ph-bold ${p.jk==='L'?'ph-gender-male':'ph-gender-female'}"></i> ${p.jk==='L'?'Laki-laki':'Perempuan'}</span>${p.tglMasuk?`<span class="chip"><i class="ph-bold ph-calendar-blank"></i> Masuk: ${p.tglMasuk}</span>`:''}</div></div><div style="font-weight:700;font-size:14px;margin-bottom:12px;color:var(--text2)"><i class="ph-duotone ph-chart-polar"></i> Penilaian Pre & Post Tanda dan Gejala</div><div class="pat-dx-grid">${dxCards || '<div class="empty-txt">Belum ada penilaian</div>'}</div><div class="tabs"><button class="tab active" onclick="switchTab(event,'dt-asms')"><i class="ph-bold ph-clipboard-text"></i> Riwayat Tanda & Gejala</button><button class="tab" onclick="switchTab(event,'dt-eps')"><i class="ph-bold ph-clock-counter-clockwise"></i> Riwayat Episode</button></div><div class="tab-pane active" id="dt-asms">${asms.length ? `<div class="tw"><table><thead><tr><th>Hari</th><th>Diagnosa</th><th>Tipe</th><th>Skor</th><th>Tanggal</th><th>Perawat</th></tr></thead><tbody>${asmRows}</tbody></table></div>` : '<div class="empty"><div class="empty-ico"><i class="ph-duotone ph-clipboard-text"></i></div><div class="empty-txt">Belum ada penilaian</div></div>'}</div><div class="tab-pane" id="dt-eps">${(detail.episodes||[]).length ? `<div class="episode-list">${(detail.episodes||[]).map((ep,i) => { return `<div style="border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:12px"><div style="background:var(--bg);padding:12px 16px;display:flex;align-items:center;justify-content:space-between; font-size:13.5px;"><strong>Episode ${i+1} — ${ep.ruangan}</strong><span class="badge ${STATUS_BADGE[ep.status]||'b-navy'}">${ep.status}</span></div><div style="padding:12px 16px;font-size:12.5px;color:var(--text2)"><i class="ph-bold ph-calendar-blank"></i> ${ep.tglMasuk} <i class="ph-bold ph-arrow-right mx-1"></i> ${ep.tglKeluar||'sekarang'}</div></div>`; }).join('')}</div>` : '<div class="empty-txt" style="text-align:center; padding:20px">—</div>'}</div><div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end"><button class="btn btn-teal btn-sm" onclick="closeModal('mo-detail');quickAsm('${pid}')"><i class="ph-bold ph-clipboard-text"></i> Input Tanda Gejala</button><button class="btn btn-primary btn-sm" onclick="closeModal('mo-detail');quickTindakan('${pid}')"><i class="ph-bold ph-pill"></i> Input Tindakan</button>${p.status==='aktif'?`<button class="btn btn-danger btn-sm" onclick="closeModal('mo-detail');openKeluar('${pid}')"><i class="ph-bold ph-sign-out"></i> Keluarkan Pasien</button>`:''}</div>`; openModal('mo-detail'); const _dp = S.patients.find(x=>x.id===pid); if(_dp){ currentDetailRuangan=_dp.ruangan; document.getElementById('pdf-btn-area').style.display='flex'; } }
+function buildSparkline(scores, maxT, color) { if (!scores.length) return ''; const W = 160, H = 40, pad = 4; const min = 0, max = maxT || Math.max(...scores, 1); const pts = scores.map((v, i) => { const x = pad + (i / Math.max(scores.length - 1, 1)) * (W - 2 * pad); const y = pad + (1 - (v - min) / (max - min)) * (H - 2 * pad); return `${x.toFixed(1)},${y.toFixed(1)}`; }).join(' '); return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>${scores.map((v, i) => { const x = pad + (i / Math.max(scores.length - 1, 1)) * (W - 2 * pad); const y = pad + (1 - (v - min) / (max - min)) * (H - 2 * pad); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="${color}"/>`; }).join('')}</svg>`; }
+
+function openEditPat(pid) { const p = S.patients.find(x => x.id === pid); if (!p) return; document.getElementById('mo-addPat-title').textContent = 'Edit Data Pasien'; document.getElementById('ep-id').value = pid; document.getElementById('ep-noRM').value = p.noRM; document.getElementById('ep-nama').value = p.nama; document.getElementById('ep-jk').value = p.jk; document.getElementById('ep-tglLahir').value = p.tglLahir || ''; document.getElementById('ep-ruangan').value = p.ruangan; document.getElementById('ep-tglMasuk').value = p.tglMasuk; document.getElementById('ep-catatan').value = p.catatan || ''; document.querySelectorAll('.ep-dxc').forEach(c => c.checked = (p.diagnosa||[]).includes(c.value)); openModal('mo-addPat'); }
+async function submitPasien() { const noRM = document.getElementById('ep-noRM').value.trim(); const nama = document.getElementById('ep-nama').value.trim(); const ruangan = document.getElementById('ep-ruangan').value; const tglMasuk = document.getElementById('ep-tglMasuk').value; const diagnosa = [...document.querySelectorAll('.ep-dxc:checked')].map(c => c.value); if (!noRM || !nama || !ruangan || !tglMasuk || !diagnosa.length) return toast('<i class="ph-fill ph-warning"></i> Lengkapi semua field wajib'); const editId = document.getElementById('ep-id').value; const payload = { id: editId || undefined, noRM, nama, jk: document.getElementById('ep-jk').value, tglLahir: document.getElementById('ep-tglLahir').value, ruangan, tglMasuk, diagnosa, catatan: document.getElementById('ep-catatan').value }; showLoader('Menyimpan...'); const action = editId ? 'updatePatient' : 'savePatient'; const res = await api(action, payload); hideLoader(); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); closeModal('mo-addPat'); toast('<i class="ph-fill ph-check-circle"></i> Pasien berhasil disimpan'); loadPasien(); }
+function openKeluar(pid) { document.getElementById('kl-id').value = pid; document.getElementById('kl-tgl').value = today(); document.getElementById('kl-catatan').value = ''; document.getElementById('kl-status').value = 'Acc'; toggleTransfer(); openModal('mo-keluar'); }
+function toggleTransfer() { const v = document.getElementById('kl-status').value; document.getElementById('kl-transfer-grp').style.display = v === 'Transfer' ? 'block' : 'none'; if (v === 'Transfer') { const p = S.patients.find(x => x.id === document.getElementById('kl-id').value); document.getElementById('kl-rujanTuj').innerHTML = RUANGAN.filter(r => r !== p?.ruangan).map(r => `<option value="${r}">${r}</option>`).join(''); } }
+async function submitKeluar() { const id = document.getElementById('kl-id').value; const statusKeluar = document.getElementById('kl-status').value; const tglKeluar = document.getElementById('kl-tgl').value; const catatan = document.getElementById('kl-catatan').value; const ruanganTujuan = statusKeluar === 'Transfer' ? document.getElementById('kl-rujanTuj').value : null; showLoader('Menyimpan...'); const res = await api('dischargePatient', { id, statusKeluar, tglKeluar, catatan, ruanganTujuan }); hideLoader(); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); closeModal('mo-keluar'); toast('<i class="ph-fill ph-check-circle"></i> Pasien tercatat keluar'); loadPasien(); if (S.currentPage === 'dashboard') loadDashboard(); }
+
+function quickAsm(pid) { 
+  nav('asm'); setTimeout(() => { const el = document.getElementById('asm-pat'); if (![...el.options].some(o => o.value === pid)) { const p = S.patients.find(x => x.id === pid); if (p) el.innerHTML += `<option value="${p.id}">${p.nama} — ${p.ruangan}</option>`; } el.value = pid; loadAsmForm(); }, 150); 
+}
+function quickTindakan(pid) { 
+  nav('tindakan'); setTimeout(() => { const el = document.getElementById('tk-pat'); if (![...el.options].some(o => o.value === pid)) { const p = S.patients.find(x => x.id === pid); if (p) el.innerHTML += `<option value="${p.id}">${p.nama} — ${p.ruangan}</option>`; } el.value = pid; loadTkForm(); }, 150); 
+}
+
+function loadAsmForm() { const pid = document.getElementById('asm-pat').value; const p = S.patients.find(x => x.id === pid); const container = document.getElementById('asm-form'); if (!p) { container.innerHTML = ''; return; } let html = `<div class="tabs" id="asm-tabs">`; (p.diagnosa || []).forEach((dx, i) => { html += `<button class="tab ${i===0?'active':''}" onclick="switchTab(event,'at_${i}')">${dx}</button>`; }); html += `</div>`; (p.diagnosa || []).forEach((dx, i) => { const g = TANDA_GEJALA[dx]; if (!g) return; html += `<div class="tab-pane ${i===0?'active':''}" id="at_${i}"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px"><div style="font-size:15px; font-weight:600;">Skor Sementara: <span id="sc_${dx.replace(/ /g,'_')}" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;color:var(--navy)">0</span> / ${g.max}</div></div>`; g.groups.forEach(grp => { html += `<div class="cl-group"><div class="cl-header">${grp.label}</div>`; grp.items.forEach(item => { const cid = `ci_${dx.replace(/ /g,'_')}_${item.replace(/[^a-zA-Z]/g,'_')}`; html += `<div class="cl-item"><input type="checkbox" id="${cid}" onchange="updateAsmScore('${dx}')"><label for="${cid}">${item}</label></div>`; }); html += `</div>`; }); html += `<div style="margin-top:20px; display:flex; justify-content:flex-end; border-top:1px solid var(--border); padding-top:16px;"><button class="btn btn-gold" onclick="submitAsm('${pid}','${dx}')"><i class="ph-bold ph-floppy-disk"></i> Simpan Skor ${dx}</button></div></div>`; }); container.innerHTML = html; }
+function updateAsmScore(dx) { const g = TANDA_GEJALA[dx]; let count = 0; g.groups.forEach(grp => grp.items.forEach(item => { const el = document.getElementById(`ci_${dx.replace(/ /g,'_')}_${item.replace(/[^a-zA-Z]/g,'_')}`); if (el?.checked) count++; })); const el = document.getElementById(`sc_${dx.replace(/ /g,'_')}`); if (el) el.textContent = count; }
+async function submitAsm(pid, dx) { const p = S.patients.find(x => x.id === pid); const g = TANDA_GEJALA[dx]; const tipe = document.getElementById('asm-tipe').value; const hari = document.getElementById('asm-hari').value; const tanggal = document.getElementById('asm-tgl').value; const scores = {}; let total = 0; g.groups.forEach(grp => grp.items.forEach(item => { const el = document.getElementById(`ci_${dx.replace(/ /g,'_')}_${item.replace(/[^a-zA-Z]/g,'_')}`); if (el?.checked) { scores[item] = 1; total++; } })); const payload = { patientId: pid, diagnosa: dx, tipe, hari: Number(hari), tanggal, scores, total, maxTotal: g.max, perawat: S.user.nama }; showLoader('Menyimpan penilaian...'); const res = await api('saveAssessment', payload); hideLoader(); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); if (p) appendToLogbook(`Penilaian Tanda & Gejala (${tipe.toUpperCase()})`, p.nama, p.noRM, p.ruangan, dx, `Skor tercatat: ${total}/${g.max}`); toast(`<i class="ph-fill ph-check-circle"></i> Skor ${dx} ${tipe} hari ${hari}: ${total}/${g.max}`); }
+
+async function loadTkForm() { const pid = document.getElementById('tk-pat').value; const p = S.patients.find(x => x.id === pid); const hari = document.getElementById('tk-hari').value; const container = document.getElementById('tk-form'); if (!p) { container.innerHTML = ''; return; } showLoader(); const res = await api('getTindakan', { patientId: pid }); hideLoader(); const existing = res.ok ? res.data : []; let html = `<div class="tabs">`; (p.diagnosa||[]).forEach((dx,i) => { html += `<button class="tab ${i===0?'active':''}" onclick="switchTab(event,'tt_${i}')">${dx}</button>`; }); html += `</div>`; (p.diagnosa||[]).forEach((dx,i) => { const t = TINDAKAN_DATA[dx]; if (!t) return; html += `<div class="tab-pane ${i===0?'active':''}" id="tt_${i}">`; html += `<div class="cl-group"><div class="cl-header" style="color:var(--navy)">TKN — Tindakan Ners Generalis</div>`; t.tkn.forEach(item => { const done = existing.some(x => x.item === item && String(x.hari) === String(hari) && (x.selesai===true||x.selesai==='true'||x.selesai==='TRUE')); const id = `tk_${dx.replace(/ /g,'_')}_tkn_${item.replace(/[^a-zA-Z]/g,'_')}`; html += `<div class="cl-item"><input type="checkbox" id="${id}" ${done?'checked':''}><label for="${id}">${item}</label><span class="cl-hari">Hari ${hari}</span></div>`; }); html += `</div>`; html += `<div class="cl-group"><div class="cl-header" style="color:var(--teal)">TKJS — Tindakan Ners Spesialis</div>`; t.tkjs.forEach(item => { const done = existing.some(x => x.item === item && String(x.hari) === String(hari) && (x.selesai===true||x.selesai==='true'||x.selesai==='TRUE')); const id = `tk_${dx.replace(/ /g,'_')}_tkjs_${item.replace(/[^a-zA-Z]/g,'_')}`; html += `<div class="cl-item"><input type="checkbox" id="${id}" ${done?'checked':''}><label for="${id}">${item}</label><span class="cl-hari">Hari ${hari}</span></div>`; }); html += `</div><div style="margin-top:20px; display:flex; justify-content:flex-end; border-top:1px solid var(--border); padding-top:16px;"><button class="btn btn-gold" onclick="submitSemuaTindakan('${pid}','${dx}')"><i class="ph-bold ph-floppy-disk"></i> Simpan Tindakan ${dx}</button></div></div>`; }); container.innerHTML = html; }
+async function submitSemuaTindakan(pid, dx) { const p = S.patients.find(x => x.id === pid); const hari = document.getElementById('tk-hari').value; const tanggal = document.getElementById('tk-tgl').value; const t = TINDAKAN_DATA[dx]; if (!t || !p) return; showLoader('Menyimpan tindakan...'); let logItems = []; const saveItem = async (jenis, item, id) => { const el = document.getElementById(id); if (!el) return; const selesai = el.checked; const payload = { patientId: pid, diagnosa: dx, jenisTindakan: jenis, item, selesai, hari: Number(hari), tanggal, perawat: S.user.nama }; const res = await api('saveTindakan', payload); if (res.ok && selesai) logItems.push(item); }; const promises = []; t.tkn.forEach(item => { const id = `tk_${dx.replace(/ /g,'_')}_tkn_${item.replace(/[^a-zA-Z]/g,'_')}`; promises.push(saveItem('tkn', item, id)); }); t.tkjs.forEach(item => { const id = `tk_${dx.replace(/ /g,'_')}_tkjs_${item.replace(/[^a-zA-Z]/g,'_')}`; promises.push(saveItem('tkjs', item, id)); }); await Promise.all(promises); hideLoader(); if (logItems.length > 0) { appendToLogbook(`Tindakan Kep.`, p.nama, p.noRM, p.ruangan, dx, `Selesai: ${logItems.join(', ')}`); } else { appendToLogbook(`Tindakan Kep.`, p.nama, p.noRM, p.ruangan, dx, `Menyimpan perubahan (Belum ada yang selesai)`); } toast(`<i class="ph-fill ph-check-circle"></i> Tindakan ${dx} berhasil disimpan`); }
+
+function loadLaporan() { const all = S.patients; const selesai = all.filter(p => ['Acc','APK','Rujuk','MD'].includes(p.status)); set('rep-total', all.length); set('rep-selesai', selesai.length); const dxCount = {}; all.filter(p=>p.status==='aktif').forEach(p => (p.diagnosa||[]).forEach(d => dxCount[d]=(dxCount[d]||0)+1)); const topDx = Object.entries(dxCount).sort((a,b)=>b[1]-a[1])[0]; set('rep-dx', topDx ? topDx[0] : '—'); let totalImp = 0, countImp = 0; all.forEach(p => { const {pct} = getScores(p.id); if (pct !== null) { totalImp += pct; countImp++; } }); const avgImp = countImp > 0 ? Math.round(totalImp / countImp) + '%' : '—'; set('rep-avg', avgImp); const dxAll = {}; all.forEach(p => (p.diagnosa||[]).forEach(d => dxAll[d]=(dxAll[d]||0)+1)); const maxD = Math.max(1,...Object.values(dxAll)); document.getElementById('rep-dxDist').innerHTML = Object.entries(dxAll).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px"><span style="font-weight:600">${k}</span><span>${v}</span></div><div class="sbar"><div class="sfill" style="width:${Math.round(v/maxD*100)}%;background:${DX_COLORS[k]||'var(--navy)'}"></div></div></div>`).join('') || '<div class="empty-txt">Belum ada data</div>'; const stAll = {}; all.forEach(p => stAll[p.status]=(stAll[p.status]||0)+1); const maxS = Math.max(1,...Object.values(stAll)); const SC = {aktif:'var(--green)',Acc:'var(--teal)',APK:'var(--orange)',Rujuk:'var(--navy)',MD:'var(--red)',Transfer:'var(--gold)'}; document.getElementById('rep-statusDist').innerHTML = Object.entries(stAll).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px"><span style="font-weight:600">${k === 'aktif' ? 'Aktif Dirawat' : k}</span><span>${v}</span></div><div class="sbar"><div class="sfill" style="width:${Math.round(v/maxS*100)}%;background:${SC[k]||'var(--navy)'}"></div></div></div>`).join(''); }
+async function doExport() { showLoader('Mengekspor data...'); const res = await api('exportData', { type: 'full' }); hideLoader(); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([res.csv],{type:'text/csv'})); a.download = 'recare_'+today()+'.csv'; a.click(); toast('<i class="ph-bold ph-download-simple"></i> Data diekspor ke CSV'); }
+
+async function submitFeedback() { const pesan = document.getElementById('fb-msg').value.trim(); if (!pesan) return toast('<i class="ph-fill ph-warning"></i> Isi pesan terlebih dahulu'); const res = await api('saveFeedback', { pesan, adminId: document.getElementById('fb-target').value, patientId: document.getElementById('fb-pat').value || null }); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); closeModal('mo-fb'); toast('<i class="ph-fill ph-check-circle"></i> Feedback terkirim'); loadFeedback(); }
+async function replyFb(id) { const respons = document.getElementById('fbr_'+id).value.trim(); if (!respons) return; const res = await api('respondFeedback', { id, respons }); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); toast('<i class="ph-fill ph-check-circle"></i> Respons terkirim'); loadFeedback(); }
+async function submitUser() { const payload = { id: document.getElementById('u-id').value || undefined, username: document.getElementById('u-username').value.trim(), password: document.getElementById('u-password').value, nama: document.getElementById('u-nama').value.trim(), role: document.getElementById('u-role').value, ruangan: document.getElementById('u-ruangan').value, active: true }; if (!payload.username) return toast('<i class="ph-fill ph-warning"></i> Username wajib diisi'); showLoader('Menyimpan...'); const res = await api('saveUser', payload); hideLoader(); if (!res.ok) return toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); closeModal('mo-user'); toast('<i class="ph-fill ph-check-circle"></i> User disimpan'); loadUsers(); }
+
+function getScores(pid) { const asms = S.assessments[pid] || []; const pres = asms.filter(a => a.tipe === 'pre'); const posts = asms.filter(a => a.tipe === 'post'); const pre = pres.length ? Number(pres[pres.length-1].total) : null; const post = posts.length ? Number(posts[posts.length-1].total) : null; const mx = pres.length ? Number(pres[0].maxTotal) : 50; const pct = pre !== null && post !== null && mx > 0 ? Math.round(((pre-post)/mx)*100) : null; return { pre, post, pct }; }
+function dxBadge(dx) { const map = {Halusinasi:'b-navy',RPK:'b-red',HDRK:'b-orange','Isolasi Sosial':'b-teal',DPD:'b-gold'}; return `<span class="badge ${map[dx]||'b-navy'}">${dx||'—'}</span>`; }
+function populateSelects() { ['ep-ruangan','s-ruangan','kl-rujanTuj','u-ruangan'].forEach(id => { const el = document.getElementById(id); if (!el) return; const hasAll = id === 's-ruangan' || id === 'u-ruangan'; el.innerHTML = (hasAll ? '<option value="">— Semua Ruangan —</option>' : '') + RUANGAN.map(r => `<option value="${r}">${r}</option>`).join(''); }); }
+function today() { return new Date().toISOString().split('T')[0]; }
+function set(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+function closeModal(id) { document.getElementById(id)?.classList.remove('open'); if (id === 'mo-addPat') document.getElementById('ep-id').value = ''; }
+document.querySelectorAll('.overlay').forEach(el => el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); }));
+function switchTab(e, panelId) { const btn = e.target; btn.closest('.tabs').querySelectorAll('.tab').forEach(b => b.classList.remove('active')); btn.classList.add('active'); const parent = btn.closest('.modal') || btn.closest('.page') || document; parent.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active')); document.getElementById(panelId)?.classList.add('active'); }
+function toggleSb() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('mobOverlay').classList.toggle('open'); }
+function closeSb() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('mobOverlay').classList.remove('open'); }
+function showLoader(msg='Memuat...') { document.getElementById('loader-msg').textContent = msg; document.getElementById('loader').style.display='flex'; }
+function hideLoader() { document.getElementById('loader').style.display='none'; }
+function toast(msg, dur=3000) { const t = document.getElementById('toast'); t.innerHTML = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), dur); }
+function refreshPatientSelects() { const active = S.patients.filter(p => p.status === 'aktif'); ['asm-pat','tk-pat','fb-pat'].forEach(id => { const el = document.getElementById(id); if (!el) return; const cur = el.value; el.innerHTML = `<option value="">-- Pilih Pasien Aktif --</option>` + active.map(p => `<option value="${p.id}">${p.nama} — ${p.ruangan}</option>`).join(''); if (cur) el.value = cur; }); }
+
+// ═══════════════════════════════════════════════════════════════
+// PDF GENERATOR 
+// ═══════════════════════════════════════════════════════════════
+const PDF_NAVY   = [13, 27, 62]; const PDF_GOLD   = [201, 168, 76]; const PDF_WHITE  = [255, 255, 255]; const PDF_GRAY   = [240, 244, 249]; const PDF_DARK   = [26, 35, 50]; const PDF_MUTED  = [100, 116, 139]; const PDF_GREEN  = [46, 139, 92]; const PDF_RED    = [217, 64, 64]; const PDF_ORANGE = [224, 120, 32];
+
+let currentDetailPatientId = null; let currentDetailRuangan   = null;
+function downloadPdf(tipe) { if (!currentDetailPatientId || !currentDetailRuangan) { toast('<i class="ph-fill ph-warning"></i> Pilih pasien terlebih dahulu'); return; } generatePDF(tipe, currentDetailPatientId, currentDetailRuangan); }
+
+async function generatePDF(tipe, patientId, ruangan) { showLoader('Menyiapkan PDF...'); try { const res = await api('getPdfData', { patientId, ruangan, tipe }); if (!res.ok) { toast(`<i class="ph-fill ph-x-circle"></i> ${res.error}`); return; } if (tipe === 'assessment') pdfAssessment(res); else if (tipe === 'tindakan') pdfTindakan(res); else if (tipe === 'ringkasan') pdfRingkasan(res); } finally { hideLoader(); } }
+
+function addPdfHeader(doc, title, data) {
+  const { pasien, pencetak } = data; const W = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...PDF_NAVY); doc.rect(0, 0, W, 28, 'F'); doc.setFillColor(...PDF_GOLD); doc.circle(16, 14, 8, 'F'); doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text('RC', 16, 15.5, { align: 'center' }); doc.setTextColor(...PDF_GOLD); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('RE-CARE', 28, 11); doc.setTextColor(200, 210, 230); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.text('RSJ dr. H. Marzoeki Mahdi Bogor', 28, 17); doc.text('Universitas Indonesia · FIK · Ners Spesialis Jiwa XIX · 2026', 28, 22); doc.setTextColor(...PDF_WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(title, W - 10, 14, { align: 'right' }); doc.setFillColor(...PDF_GOLD); doc.rect(0, 28, W, 1, 'F');
+  let y = 35;
+  if(pasien) { doc.setFillColor(...PDF_GRAY); doc.rect(10, y - 4, W - 20, 22, 'F'); doc.setDrawColor(...PDF_NAVY); doc.setLineWidth(0.3); doc.rect(10, y - 4, W - 20, 22, 'S'); doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.text('No. RM:', 14, y + 1); doc.text('Nama Klien:', 14, y + 7); doc.text('Ruangan:', 14, y + 13); doc.setFont('helvetica', 'normal'); doc.text(String(pasien.noRM), 40, y + 1); doc.text(pasien.namaInisial + '   (Inisial)', 40, y + 7); doc.text(pasien.ruangan, 40, y + 13); const midX = W / 2 - 15; doc.setFont('helvetica', 'bold'); doc.text('Diagnosa:', midX, y + 1); doc.text('Tgl Masuk:', midX, y + 7); doc.text('Status:', midX, y + 13); doc.setFont('helvetica', 'normal'); doc.text((pasien.diagnosa||[]).join(', '), midX + 22, y + 1); doc.text(pasien.tglMasuk || '-', midX + 22, y + 7); doc.text(pasien.status, midX + 22, y + 13); }
+  const rx = W - 60; doc.setFont('helvetica', 'bold'); doc.text('Dicetak oleh:', rx, y + 1); doc.text('Ruangan:', rx, y + 7); doc.text('Tgl Cetak:', rx, y + 13); doc.setFont('helvetica', 'normal'); doc.text(pencetak.nama, rx + 26, y + 1); doc.text(pencetak.ruangan || '-', rx + 26, y + 7); doc.text(pencetak.tglCetak, rx + 26, y + 13); return y + 22;
+}
+
+function addPageNumbers(doc) { const total = doc.internal.getNumberOfPages(); const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); for (let i = 1; i <= total; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(...PDF_MUTED); doc.setFont('helvetica', 'normal'); doc.text('RE-CARE — Konfidensial', 14, H - 7); doc.text('Halaman ' + i + ' dari ' + total, W - 14, H - 7, { align: 'right' }); doc.setDrawColor(...PDF_NAVY); doc.setLineWidth(0.3); doc.line(10, H - 10, W - 10, H - 10); } }
+
+function pdfAssessment(data) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); const { pasien, assessments, pencetak } = data; const W = doc.internal.pageSize.getWidth(); let yPos = addPdfHeader(doc, 'Laporan Tanda & Gejala', data); yPos += 6; const diagnosaList = pasien.diagnosa || [];
+  diagnosaList.forEach((dx) => { const dxAsms = assessments.filter(a => a.diagnosa === dx).sort((a, b) => +a.hari - +b.hari); if (!dxAsms.length) return; if (yPos > 240) { doc.addPage(); yPos = 20; } const dxColor = { 'Halusinasi': PDF_NAVY, 'RPK': PDF_RED, 'HDRK': PDF_ORANGE, 'Isolasi Sosial': [29,138,124], 'DPD': [158,104,20] }; const barColor = dxColor[dx] || PDF_NAVY; doc.setFillColor(...barColor); doc.roundedRect(10, yPos - 3, W - 20, 9, 1, 1, 'F'); doc.setTextColor(...PDF_WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Diagnosa: ' + dx, 14, yPos + 3); const preAsm = dxAsms.filter(a => a.tipe === 'pre'); const postAsm = dxAsms.filter(a => a.tipe === 'post'); const preVal = preAsm.length ? preAsm[preAsm.length - 1].total : '-'; const postVal = postAsm.length ? postAsm[postAsm.length - 1].total : '-'; const maxVal = dxAsms[0]?.maxTotal || '-'; const impPct = (preVal !== '-' && postVal !== '-' && +maxVal > 0) ? Math.round(((+preVal - +postVal) / +maxVal) * 100) + '%' : '-'; doc.setTextColor(...PDF_GOLD); doc.setFontSize(7.5); doc.text(`Pre: ${preVal}/${maxVal}  |  Post: ${postVal}/${maxVal}  |  Perbaikan: ${impPct}`, W - 14, yPos + 3, { align: 'right' }); yPos += 10; const tableBody = dxAsms.map(a => { const drop = preAsm.length && +a.maxTotal > 0 ? Math.round(((+preAsm[0].total - +a.total) / +a.maxTotal) * 100) + '%' : '-'; return ['Hari ' + a.hari, a.tanggal || '-', a.tipe.toUpperCase(), String(a.total), String(a.maxTotal), drop, a.perawat || '-']; }); doc.autoTable({ startY: yPos, head: [['Hari', 'Tanggal', 'Tipe', 'Skor', 'Max', '% Turun', 'Perawat']], body: tableBody, theme: 'grid', headStyles: { fillColor: [...barColor], textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 7.5, halign: 'center' }, bodyStyles: { fontSize: 7.5, textColor: PDF_DARK }, alternateRowStyles: { fillColor: PDF_GRAY }, columnStyles: { 0:{halign:'center',cellWidth:18}, 1:{halign:'center',cellWidth:24}, 2:{halign:'center',cellWidth:16}, 3:{halign:'center',cellWidth:14}, 4:{halign:'center',cellWidth:14}, 5:{halign:'center',cellWidth:18,fontStyle:'bold'}, 6:{cellWidth:'auto'} }, margin: { left: 10, right: 10 }, didParseCell(info) { if (info.column.index === 5 && info.section === 'body') { const v = parseInt(info.cell.text[0]); if (!isNaN(v)) info.cell.styles.textColor = v >= 50 ? PDF_GREEN : v >= 20 ? PDF_ORANGE : PDF_RED; } if (info.column.index === 2 && info.section === 'body') info.cell.styles.textColor = info.cell.text[0] === 'PRE' ? PDF_RED : PDF_GREEN; } }); yPos = doc.lastAutoTable.finalY + 8; });
+  if (yPos > 200) { doc.addPage(); yPos = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...PDF_NAVY); doc.text('Tren Perkembangan Skor Gejala', 14, yPos); yPos += 5; diagnosaList.forEach(dx => { const dxAsms = assessments.filter(a => a.diagnosa === dx).sort((a, b) => +a.hari - +b.hari); if (dxAsms.length < 2) return; if (yPos > 255) { doc.addPage(); yPos = 20; } doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...PDF_DARK); doc.text(dx, 14, yPos); yPos += 3; const maxT = +dxAsms[0].maxTotal || 1; const barMaxW = W - 60; const barH = 4; const barGap = 6; dxAsms.forEach(a => { const barW = (+a.total / maxT) * barMaxW; doc.setFillColor(...(a.tipe === 'pre' ? PDF_RED : PDF_GREEN)); doc.roundedRect(30, yPos - 3, barW, barH, 0.5, 0.5, 'F'); doc.setFillColor(220, 228, 240); doc.rect(30 + barW, yPos - 3, barMaxW - barW, barH, 'F'); doc.setFontSize(6.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...PDF_MUTED); doc.text('H' + a.hari + ' ' + a.tipe.toUpperCase(), 14, yPos + 0.5); doc.setTextColor(...PDF_DARK); doc.text(a.total + '/' + a.maxTotal, 30 + barMaxW + 2, yPos + 0.5); yPos += barGap; }); yPos += 3; }); addPageNumbers(doc); doc.save(`RECARE_TandaGejala_${pasien.noRM}_${pasien.namaInisial.replace(/\./g,'')}_${pencetak.tglCetak}.pdf`); toast('<i class="ph-bold ph-file-pdf"></i> PDF berhasil diunduh');
+}
+
+function pdfTindakan(data) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); const { pasien, tindakan, pencetak } = data; const W = doc.internal.pageSize.getWidth(); let yPos = addPdfHeader(doc, 'Laporan Tindakan Keperawatan', data); yPos += 6;
+  (pasien.diagnosa || []).forEach(dx => { const dxTdk = tindakan.filter(t => t.diagnosa === dx).sort((a, b) => +a.hari - +b.hari); if (!dxTdk.length) return; if (yPos > 240) { doc.addPage(); yPos = 20; } const dxColor = { 'Halusinasi': PDF_NAVY, 'RPK': PDF_RED, 'HDRK': PDF_ORANGE, 'Isolasi Sosial': [29,138,124], 'DPD': [158,104,20] }; const barColor = dxColor[dx] || PDF_NAVY; doc.setFillColor(...barColor); doc.roundedRect(10, yPos - 3, W - 20, 9, 1, 1, 'F'); doc.setTextColor(...PDF_WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Diagnosa: ' + dx, 14, yPos + 3); const done = dxTdk.filter(t => t.selesai === true || t.selesai === 'true' || t.selesai === 'TRUE').length; doc.setTextColor(...PDF_GOLD); doc.setFontSize(7.5); doc.text(`Selesai: ${done}/${dxTdk.length} tindakan`, W - 14, yPos + 3, { align: 'right' }); yPos += 10; const renderTindakanTable = (items, label, color) => { if (!items.length) return; doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...color); doc.text(label, 14, yPos + 1); yPos += 5; doc.autoTable({ startY: yPos, head: [['Tindakan', 'Hari 1','Hari 2','Hari 3','Hari 4','Hari 5','Hari 6','Hari 7','Perawat']], body: buildTindakanMatrix(items), theme: 'grid', headStyles: { fillColor: [...color], textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 7, halign: 'center' }, bodyStyles: { fontSize: 7, textColor: PDF_DARK }, alternateRowStyles: { fillColor: PDF_GRAY }, columnStyles: { 0:{cellWidth:55}, 1:{halign:'center',cellWidth:13}, 2:{halign:'center',cellWidth:13}, 3:{halign:'center',cellWidth:13}, 4:{halign:'center',cellWidth:13}, 5:{halign:'center',cellWidth:13}, 6:{halign:'center',cellWidth:13}, 7:{halign:'center',cellWidth:13}, 8:{cellWidth:'auto'} }, margin: { left: 10, right: 10 }, didParseCell(info) { if (info.section === 'body' && info.column.index > 0 && info.column.index < 8) { if (info.cell.text[0] === '✓') { info.cell.styles.textColor = PDF_GREEN; info.cell.styles.fontStyle = 'bold'; } else if (info.cell.text[0] === '—') { info.cell.styles.textColor = PDF_MUTED; } } } }); yPos = doc.lastAutoTable.finalY + 5; }; renderTindakanTable(dxTdk.filter(t => t.jenisTindakan === 'tkn'), 'TKN — Tindakan Ners Generalis', PDF_NAVY); renderTindakanTable(dxTdk.filter(t => t.jenisTindakan === 'tkjs'), 'TKJS — Tindakan Ners Spesialis', [29,138,124]); yPos += 4; }); if (yPos > 230) { doc.addPage(); yPos = 20; } yPos = addSignature(doc, yPos, pencetak, W); addPageNumbers(doc); doc.save(`RECARE_Tindakan_${pasien.noRM}_${pasien.namaInisial.replace(/\./g,'')}_${pencetak.tglCetak}.pdf`); toast('<i class="ph-bold ph-file-pdf"></i> PDF berhasil diunduh');
+}
+function buildTindakanMatrix(items) { return [...new Set(items.map(t => t.item))].map(item => { const perawatSet = new Set(); const row = [item]; [1,2,3,4,5,6,7].forEach(h => { const rec = items.find(t => t.item===item && +t.hari===h); if (rec && (rec.selesai===true||rec.selesai==='true'||rec.selesai==='TRUE')) { row.push('✓'); if (rec.perawat) perawatSet.add(rec.perawat); } else { row.push('—'); } }); row.push([...perawatSet].join(', ') || '—'); return row; }); }
+
+function pdfRingkasan(data) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); const { pasien, assessments, tindakan, pencetak } = data; const W = doc.internal.pageSize.getWidth(); let yPos = addPdfHeader(doc, 'Ringkasan Pasien RE-CARE', data); yPos += 6; if ((pasien.diagnosa || []).length > 0) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...PDF_NAVY); doc.text('Rangkuman Perkembangan Per Diagnosa', 14, yPos); yPos += 5; const summaryBody = pasien.diagnosa.map(dx => { const pres = assessments.filter(a=>a.diagnosa===dx&&a.tipe==='pre'); const posts = assessments.filter(a=>a.diagnosa===dx&&a.tipe==='post'); const tdk = tindakan.filter(t=>t.diagnosa===dx); const preV = pres.length ? pres[pres.length-1].total : '-'; const postV = posts.length ? posts[posts.length-1].total : '-'; const maxV = pres.length ? pres[0].maxTotal : '-'; const pct = (preV!=='-'&&postV!=='-'&&+maxV>0) ? Math.round(((+preV-+postV)/+maxV)*100)+'%' : '-'; const statusTxt = postV!=='-' ? (parseInt(pct)>=50?'Baik':parseInt(pct)>=25?'Sedang':'Perlu Perhatian') : 'Dalam Proses'; return [dx, String(preV), String(postV), String(maxV), pct, `${tdk.filter(t=>t.selesai===true||t.selesai==='true'||t.selesai==='TRUE').length}/${tdk.length}`, statusTxt]; }); doc.autoTable({ startY: yPos, head: [['Diagnosa','Skor Pre','Skor Post','Maks','% Perbaikan','Tindakan Selesai','Status']], body: summaryBody, theme: 'grid', headStyles: { fillColor: PDF_NAVY, textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 8, halign: 'center' }, bodyStyles: { fontSize: 8, textColor: PDF_DARK, halign: 'center' }, alternateRowStyles: { fillColor: PDF_GRAY }, columnStyles: { 0: { halign: 'left', cellWidth: 38 }, 4: { fontStyle: 'bold' } }, margin: { left: 10, right: 10 }, didParseCell(info) { if (info.column.index === 4 && info.section === 'body') { const v = parseInt(info.cell.text[0]); if (!isNaN(v)) info.cell.styles.textColor = v>=50?PDF_GREEN:v>=25?PDF_ORANGE:PDF_RED; } if (info.column.index === 6 && info.section === 'body') { const t = info.cell.text[0]; if (t==='Baik') info.cell.styles.textColor = PDF_GREEN; else if (t==='Sedang') info.cell.styles.textColor = PDF_ORANGE; else if (t==='Perlu Perhatian') info.cell.styles.textColor = PDF_RED; } } }); yPos = doc.lastAutoTable.finalY + 8; } if (yPos > 220) { doc.addPage(); yPos = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...PDF_NAVY); doc.text('Riwayat Penilaian Tanda & Gejala', 14, yPos); yPos += 4; const asmBody = assessments.slice(0,30).map(a => ['H'+a.hari, a.tanggal||'-', a.diagnosa, a.tipe.toUpperCase(), a.total+'/'+a.maxTotal, a.perawat||'-']); doc.autoTable({ startY: yPos, head: [['Hari','Tgl','Diagnosa','Tipe','Skor','Perawat']], body: asmBody.length ? asmBody : [['—','—','—','—','—','—']], theme: 'striped', headStyles: { fillColor: PDF_NAVY, textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 7.5, halign: 'center' }, bodyStyles: { fontSize: 7.5, textColor: PDF_DARK }, columnStyles: { 0:{halign:'center',cellWidth:12}, 1:{halign:'center',cellWidth:22}, 3:{halign:'center',cellWidth:14}, 4:{halign:'center',cellWidth:20} }, margin: { left: 10, right: 10 }, didParseCell(info) { if (info.column.index===3&&info.section==='body') { info.cell.styles.textColor = info.cell.text[0]==='PRE' ? PDF_RED : PDF_GREEN; info.cell.styles.fontStyle = 'bold'; } } }); yPos = doc.lastAutoTable.finalY + 8; if (yPos > 230) { doc.addPage(); yPos = 20; } doc.setFillColor(...PDF_GRAY); doc.rect(10, yPos, W-20, 20, 'F'); doc.setDrawColor(...PDF_NAVY); doc.setLineWidth(0.3); doc.rect(10, yPos, W-20, 20, 'S'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...PDF_NAVY); doc.text('Catatan:', 14, yPos+5); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...PDF_MUTED); doc.text('Dokumen ini bersifat konfidensial dan hanya untuk keperluan keperawatan klinis.', 14, yPos+10); doc.text('Nama klien disajikan dalam bentuk inisial sesuai standar kerahasiaan pasien.', 14, yPos+15); yPos += 25; yPos = addSignature(doc, yPos, pencetak, W); addPageNumbers(doc); doc.save(`RECARE_Ringkasan_${pasien.noRM}_${pasien.namaInisial.replace(/\./g,'')}_${pencetak.tglCetak}.pdf`); toast('<i class="ph-bold ph-file-pdf"></i> PDF berhasil diunduh');
+}
+
+function addSignature(doc, yPos, pencetak, W) { 
+  yPos += 4; doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...PDF_DARK); 
+  const roleLabel = { super_admin:'Mahasiswa Residen Spesialis', admin:'Kepala Ruangan / Katim', user:'Perawat Pelaksana' }; 
+  const tx = W - 65; 
+  doc.text(pencetak.ruangan + ', ' + pencetak.tglCetak, tx, yPos, { align: 'center' }); yPos += 4; 
+  doc.text(roleLabel[pencetak.role] || pencetak.role, tx, yPos, { align: 'center' }); yPos += 16; 
+  doc.setFont('helvetica', 'bold'); doc.text(pencetak.nama, tx, yPos, { align: 'center' }); 
+  doc.setFont('helvetica', 'normal'); doc.setDrawColor(...PDF_DARK); doc.setLineWidth(0.3); doc.line(tx - 25, yPos - 2, tx + 25, yPos - 2); yPos += 4; 
+  doc.setFontSize(7); doc.setTextColor(...PDF_MUTED); doc.text('Nama & Tanda Tangan', tx, yPos, { align: 'center' }); 
+  return yPos + 6; 
+}
+
+function generateLogbookPDF() {
+  if (!S.user) return; const dateStr = document.getElementById('lb-date').value || today(); const key = 'rc_logbook_' + S.user.username; const allLogs = JSON.parse(localStorage.getItem(key) || '[]'); const dayLogs = allLogs.filter(L => L.tanggal === dateStr).sort((a,b) => b.id - a.id);
+  if (dayLogs.length === 0) { toast('<i class="ph-fill ph-warning"></i> Tidak ada catatan aktivitas di tanggal ini'); return; }
+  showLoader('Membuat PDF Logbook...');
+  setTimeout(() => {
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }); const W = doc.internal.pageSize.getWidth();
+    const dataPencetak = { pencetak: { nama: S.user.nama || S.user.username, ruangan: S.user.ruangan || 'Super Admin', role: S.user.role, tglCetak: today() } };
+    let yPos = addPdfHeader(doc, 'LOGBOOK HARIAN PERAWAT', dataPencetak); yPos += 8;
+    doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); 
+    doc.text(`Rekapitulasi Aktivitas Harian — Tanggal Shift: ${dateStr}`, 14, yPos); yPos += 5;
+    const tableBody = dayLogs.map((L, index) => [ index + 1, L.waktu, L.type, `${L.patientName}\n(RM: ${L.noRM})`, L.ruangan, L.dx, L.detail ]);
+    doc.autoTable({ startY: yPos, head: [['No', 'Waktu', 'Jenis Aktivitas', 'Nama Pasien (RM)', 'Ruangan', 'Diagnosa', 'Keterangan Detail / Skor']], body: tableBody, theme: 'grid', headStyles: { fillColor: PDF_NAVY, textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 8, halign: 'center' }, bodyStyles: { fontSize: 8, textColor: PDF_DARK, valign: 'middle' }, alternateRowStyles: { fillColor: PDF_GRAY }, columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { halign: 'center', cellWidth: 15 }, 2: { cellWidth: 35 }, 3: { cellWidth: 40, fontStyle: 'bold' }, 4: { cellWidth: 30 }, 5: { cellWidth: 35 }, 6: { cellWidth: 'auto' } }, margin: { left: 14, right: 14 } });
+    yPos = doc.lastAutoTable.finalY + 8; 
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...PDF_NAVY);
+    doc.text(`Total Aktivitas / Intervensi Tercatat: ${dayLogs.length} kegiatan`, 14, yPos);
+    yPos += 15; if (yPos > 170) { doc.addPage(); yPos = 20; } 
+    addSignature(doc, yPos, dataPencetak.pencetak, W); addPageNumbers(doc); 
+    doc.save(`Logbook_Perawat_${S.user.username}_${dateStr}.pdf`); hideLoader(); toast('<i class="ph-bold ph-file-pdf"></i> PDF Logbook berhasil diunduh');
+  }, 500);
+}
+
+function generateLaporanPDF() {
+  if (!S.user) return; showLoader('Membuat Laporan PDF...');
+  setTimeout(() => {
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); const W = doc.internal.pageSize.getWidth();
+    const dataPencetak = { pencetak: { nama: S.user.nama || S.user.username, ruangan: S.user.ruangan || 'Semua Ruangan', role: S.user.role, tglCetak: today() } };
+    let yPos = addPdfHeader(doc, 'LAPORAN STATISTIK & ANALITIK', dataPencetak); yPos += 10;
+    const all = S.patients; const selesai = all.filter(p => ['Acc','APK','Rujuk','MD'].includes(p.status)); const totalEp = all.length; const totalSel = selesai.length;
+    let totalImp = 0, countImp = 0; all.forEach(p => { const {pct} = getScores(p.id); if (pct !== null) { totalImp += pct; countImp++; } }); const avgImp = countImp > 0 ? Math.round(totalImp / countImp) + '%' : '—';
+    const dxCount = {}; all.filter(p=>p.status==='aktif').forEach(p => (p.diagnosa||[]).forEach(d => dxCount[d]=(dxCount[d]||0)+1)); const topDx = Object.entries(dxCount).sort((a,b)=>b[1]-a[1])[0]; const topDxStr = topDx ? topDx[0] : '—';
+    doc.setFillColor(...PDF_NAVY); doc.roundedRect(14, yPos, 42, 20, 2, 2, 'F'); doc.setTextColor(...PDF_WHITE); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text('Total Episode', 35, yPos+7, {align:'center'}); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text(String(totalEp), 35, yPos+15, {align:'center'});
+    doc.setFillColor(...PDF_NAVY); doc.roundedRect(59, yPos, 42, 20, 2, 2, 'F'); doc.setTextColor(...PDF_WHITE); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text('Episode Selesai', 80, yPos+7, {align:'center'}); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text(String(totalSel), 80, yPos+15, {align:'center'});
+    doc.setFillColor(...PDF_GOLD); doc.roundedRect(104, yPos, 42, 20, 2, 2, 'F'); doc.setTextColor(...PDF_NAVY); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text('Avg. Perbaikan', 125, yPos+7, {align:'center'}); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text(avgImp, 125, yPos+15, {align:'center'});
+    doc.setFillColor(...PDF_NAVY); doc.roundedRect(149, yPos, 47, 20, 2, 2, 'F'); doc.setTextColor(...PDF_WHITE); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text('Dx Terbanyak', 172.5, yPos+7, {align:'center'}); doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.text(topDxStr, 172.5, yPos+15, {align:'center'}); yPos += 28;
+    const dxAll = {}; all.forEach(p => (p.diagnosa||[]).forEach(d => dxAll[d]=(dxAll[d]||0)+1)); const dxTbody = Object.entries(dxAll).sort((a,b)=>b[1]-a[1]).map(x => [x[0], String(x[1])]);
+    doc.setFontSize(9); doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.text('Distribusi Diagnosa', 14, yPos); yPos += 4;
+    doc.autoTable({ startY: yPos, head: [['Diagnosa Keperawatan', 'Jumlah Klien']], body: dxTbody.length ? dxTbody : [['—','—']], theme: 'grid', headStyles: { fillColor: PDF_NAVY, textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 8 }, bodyStyles: { fontSize: 8, textColor: PDF_DARK }, alternateRowStyles: { fillColor: PDF_GRAY }, margin: { left: 14, right: Math.round(W/2) + 4 } }); let lastY1 = doc.lastAutoTable.finalY;
+    const stAll = {}; all.forEach(p => stAll[p.status]=(stAll[p.status]||0)+1); const stTbody = Object.entries(stAll).sort((a,b)=>b[1]-a[1]).map(x => [x[0] === 'aktif' ? 'Aktif Dirawat' : x[0], String(x[1])]);
+    let yPosKanan = yPos - 4; doc.setFontSize(9); doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.text('Distribusi Status Pasien', Math.round(W/2) + 4, yPosKanan); yPosKanan += 4;
+    doc.autoTable({ startY: yPosKanan, head: [['Status Kepulangan', 'Jumlah Klien']], body: stTbody.length ? stTbody : [['—','—']], theme: 'grid', headStyles: { fillColor: PDF_NAVY, textColor: PDF_WHITE, fontStyle: 'bold', fontSize: 8 }, bodyStyles: { fontSize: 8, textColor: PDF_DARK }, alternateRowStyles: { fillColor: PDF_GRAY }, margin: { left: Math.round(W/2) + 4, right: 14 } });
+    yPos = Math.max(lastY1, doc.lastAutoTable.finalY) + 12;
+    doc.setFontSize(10); doc.setTextColor(...PDF_NAVY); doc.setFont('helvetica', 'bold'); doc.text('Peringkat Keberhasilan Penurunan Gejala per Ruangan (Top 10)', 14, yPos); yPos += 4;
+    const roomData = RUANGAN.map(r => { const rPts = all.filter(p=>p.ruangan===r && ['Acc','APK','Rujuk','MD'].includes(p.status)); let rImp = 0, rCount = 0; rPts.forEach(p => { const {pct} = getScores(p.id); if(pct!==null) { rImp+=pct; rCount++; }}); return { ruangan: r, avgScore: rCount>0 ? Math.round(rImp/rCount) : null, completed: rPts.length, active: all.filter(p=>p.ruangan===r&&p.status==='aktif').length }; }).filter(r => r.avgScore !== null).sort((a,b)=>b.avgScore-a.avgScore).slice(0, 10);
+    const roomTbody = roomData.map((r, i) => [String(i+1), r.ruangan, String(r.active), String(r.completed), r.avgScore + '%']);
+    doc.autoTable({ startY: yPos, head: [['Rank', 'Nama Ruangan', 'Jml Aktif', 'Ep. Selesai', 'Rata-rata Perbaikan Skor']], body: roomTbody.length ? roomTbody : [['—','—','—','—','—']], theme: 'grid', headStyles: { fillColor: PDF_GOLD, textColor: PDF_NAVY, fontStyle: 'bold', fontSize: 8, halign:'center' }, bodyStyles: { fontSize: 8, textColor: PDF_DARK }, alternateRowStyles: { fillColor: PDF_GRAY }, columnStyles: { 0:{halign:'center', cellWidth:15}, 2:{halign:'center'}, 3:{halign:'center'}, 4:{halign:'center', fontStyle:'bold', textColor: PDF_GREEN} }, margin: { left: 14, right: 14 } });
+    yPos = doc.lastAutoTable.finalY + 20; if (yPos > 240) { doc.addPage(); yPos = 20; } addSignature(doc, yPos, dataPencetak.pencetak, W); addPageNumbers(doc); doc.save(`Laporan_Analitik_RECARE_${today()}.pdf`); hideLoader(); toast('<i class="ph-bold ph-file-pdf"></i> Laporan PDF berhasil diunduh');
+  }, 500);
+}
+</script>
+</body>
+</html>
